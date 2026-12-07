@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-07 18:02",
+ "updated": "2026-12-07 18:03",
  "errors": [
   "예보 받기 실패: HTTP Error 403: Forbidden",
   "특보 받기 실패: HTTP Error 403: Forbidden"
