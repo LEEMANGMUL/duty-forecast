@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-08 00:59",
+ "updated": "2026-12-08 01:15",
  "errors": [
   "특보 받기 실패: 특보 통보문: HTTP 403 (API허브) 응답내용: {   \"result\" : {     \"status\" : 403,     \"message\" : \"허용되지 않은 API 입니다.\"   } } / 특보 현황(API허브): The read operation timed out"
  ],
