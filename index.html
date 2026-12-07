@@ -67,6 +67,8 @@ details pre{white-space:pre-wrap;background:#F7F8FA;padding:12px;border-radius:8
   </div>
   <div id="errors"></div>
 
+  <div class="card" id="gcHero" style="border:4px solid #15171A;padding:28px"></div>
+
   <div class="grid2">
     <div class="card hero" id="snowHero"></div>
     <div class="card hero" id="rainHero"></div>
@@ -218,6 +220,36 @@ async function load(){
   hero($('rainHero'), '비(풍수해) 비상근무 발령 확률', D.rain,
     [['보강 이상','boost','#7FA7D6'],['1단계 이상','s1','#E0A63E'],['2단계 이상','s2','#E8833A']],
     {1:'호우주의보',2:'호우경보',pre:'호우 예비특보'}, rmax);
+
+  // 금천구 종합 확률: 눈·비 중 하나라도 발령될 확률 = 1 - (눈 안 남)×(비 안 남)
+  const comb = k => {
+    const a = D.snow ? (D.snow.probs[k] ?? 0) / 100 : 0;
+    const b = D.rain ? (D.rain.probs[k] ?? 0) / 100 : 0;
+    return Math.round((1 - (1 - a) * (1 - b)) * 100);
+  };
+  if (D.snow || D.rain) {
+    const P = comb('boost');
+    const sb = D.snow ? D.snow.probs.boost : 0, rb = D.rain ? D.rain.probs.boost : 0;
+    const cause = (sb === 0 && rb === 0) ? '눈·비 모두 낮음' : sb >= rb ? '주 원인: 눈 (' + sb + '%)' : '주 원인: 비 (' + rb + '%)';
+    const rows = [['보강 이상', comb('boost'), '#7FA7D6'], ['1단계 이상', comb('s1'), '#E0A63E'], ['2단계 이상', comb('s2'), '#E8833A']];
+    $('gcHero').innerHTML =
+      '<div style="display:flex;flex-wrap:wrap;gap:28px;align-items:center">' +
+      '<div style="flex:1 1 300px;display:flex;flex-direction:column;gap:8px">' +
+        '<div class="label" style="font-size:17px;font-weight:900">금천구 비상근무 발령 확률</div>' +
+        '<div class="info">앞으로 24시간 · 눈 또는 비로 보강 이상</div>' +
+        '<div class="big" style="font-size:104px;color:' + color(P) + '">' + P + '%</div>' +
+        '<div class="say" style="font-size:20px">' + word(P) + '</div>' +
+        '<div class="info"><b>' + esc(cause) + '</b></div>' +
+        '<span class="tag t-est">추정 · 금천구는 서울서남권 기준을 따른다는 전제</span>' +
+      '</div>' +
+      '<div style="flex:1 1 360px;display:flex;flex-direction:column;gap:10px">' +
+        '<div class="info" style="font-weight:700">단계별 (눈·비 합산)</div>' +
+        rows.map(([l, v, c]) => '<div class="bar"><b>' + l + '</b><div class="track"><div class="fill" style="width:' + v + '%;background:' + c + '"></div></div><b style="text-align:right">' + v + '%</b></div>').join('') +
+        '<div class="small" style="border-top:1px solid #EEF0F3;padding-top:10px">합산 방법: 눈과 비 중 하나라도 발령될 확률 = 100% − (눈 안 날 확률 × 비 안 날 확률). 아래 눈·비 칸의 확률로 계산합니다.</div>' +
+      '</div></div>';
+  } else {
+    $('gcHero').innerHTML = '<div class="label" style="font-size:17px;font-weight:900">금천구 비상근무 발령 확률</div><div class="info">아직 자료가 없습니다.</div>';
+  }
 
   const slots = D.slots || [];
   // 특보 발효 중이면 지금 칸부터 최소 그 단계로 표시

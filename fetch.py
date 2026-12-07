@@ -166,6 +166,8 @@ def warnings_from_hub_now():
                 res[key]["level"] = max(res[key]["level"], lv)
     res["t6"] = "\n".join(lines) if lines else "(서울서남권 관련 줄 없음)\n--- 원문 앞부분 ---\n" + txt[:800]
     res["tmFc"] = datetime.now(KST).strftime("%Y%m%d%H%M")
+    # 코드 설명(# 로 시작하는 줄)을 따로 저장: 특보종류·수준 코드 확인용
+    res["legend"] = "\n".join(l for l in txt.splitlines() if l.lstrip().startswith("#"))[:4000]
     return res
 
 
@@ -355,7 +357,7 @@ def main():
     except Exception as e:
         out["errors"].append("특보 받기 실패: %s" % e)
         wr = {"snow": {"level": 0, "pre": False}, "rain": {"level": 0, "pre": False}, "t6": "", "t7": ""}
-    out["warn"] = {"tmFc": wr.get("tmFc", ""), "t6": wr.get("t6", ""), "t7": wr.get("t7", ""), "source": wr.get("source", "")}
+    out["warn"] = {"tmFc": wr.get("tmFc", ""), "t6": wr.get("t6", ""), "t7": wr.get("t7", ""), "source": wr.get("source", ""), "legend": wr.get("legend", "")}
     if hours:
         out["snow"], out["rain"], out["slots"] = analyse(hours, wr)
     elif old.get("slots"):
