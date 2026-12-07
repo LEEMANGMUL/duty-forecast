@@ -1,8 +1,8 @@
 {
- "updated": "2026-12-07 18:03",
+ "updated": "2026-12-07 18:07",
  "errors": [
-  "예보 받기 실패: HTTP Error 403: Forbidden",
-  "특보 받기 실패: HTTP Error 403: Forbidden"
+  "예보 받기 실패: HTTP 403 (API허브) 응답내용: {   \"result\" : {     \"status\" : 403,     \"message\" : \"활용신청이 필요한 API 입니다. 활용신청 후 다시 시도해 주십시오.\"   } }",
+  "특보 받기 실패: HTTP 403 (API허브) 응답내용: {   \"result\" : {     \"status\" : 403,     \"message\" : \"허용되지 않은 API 입니다.\"   } }"
  ],
  "warn": {
   "tmFc": "",
