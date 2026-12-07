@@ -1,7 +1,7 @@
 name: 서남권 비상근무 예보 갱신
 on:
   schedule:
-    - cron: "17 * * * *"   # 매시 17분 (UTC 기준, 한국시간도 매시 17분)
+    - cron: "3,18,33,48 * * * *"   # 매시 17분 (UTC 기준, 한국시간도 매시 17분)
   workflow_dispatch: {}
 permissions:
   contents: write
