@@ -146,24 +146,43 @@ def warnings_from_hub_now():
     if txt.lstrip().startswith("{"):
         raise RuntimeError(txt[:200].replace("\n", " "))
     res = {"snow": {"level": 0, "pre": False}, "rain": {"level": 0, "pre": False}, "t6": "", "t7": ""}
-    lines = []
+    lines, sample = [], []
     for ln in txt.splitlines():
         if not ln.strip() or ln.lstrip().startswith("#"):
             continue
-        if "서울서남권" in ln:
-            lines.append(ln.strip())
-            cols = [c.strip() for c in re.split(r"[,\s]+", ln.strip()) if c.strip()]
-            wrn = next((c for c in cols if c in ("R", "S")), None)
-            lvl = next((int(c) for c in cols if c in ("1", "2", "3")), 0)
-            if not wrn or not lvl:
-                continue
-            key = "snow" if wrn == "S" else "rain"
-            if lvl == 1:
-                res[key]["pre"] = True
-                res[key]["preText"] = ("대설" if key == "snow" else "호우") + " 예비특보 (서울서남권)"
-            else:
-                lv = (lvl if key == "snow" else lvl - 1)   # 대설: 주의보2·경보3 / 호우: 주의보1·경보2
-                res[key]["level"] = max(res[key]["level"], lv)
+        if len(sample) < 8:
+            sample.append(ln.strip())          # 전국 자료 몇 줄 (형식 확인용)
+        if "서울서남권" not in ln:
+            continue
+        lines.append(ln.strip())
+        cols = [c.strip() for c in re.split(r"[,\s]+", ln.strip()) if c.strip()]
+        # 특보 종류: 글자 코드(S/R) 또는 한글(대설/호우) 모두 인식
+        kind = None
+        for c in cols:
+            if c in ("S", "대설"):
+                kind = "snow"
+            elif c in ("R", "호우"):
+                kind = "rain"
+        if kind is None:
+            if "대설" in ln: kind = "snow"
+            elif "호우" in ln: kind = "rain"
+        # 특보 수준: 숫자(1/2/3) 또는 한글(예비/주의보/경보) 모두 인식
+        lvl = 0
+        for c in cols:
+            if c in ("1", "예비", "예비특보"): lvl = max(lvl, 1)
+            elif c in ("2", "주의보", "주의"): lvl = max(lvl, 2)
+            elif c in ("3", "경보"): lvl = max(lvl, 3)
+        if not lvl:
+            lvl = 3 if "경보" in ln else 2 if "주의보" in ln else 1 if "예비" in ln else 0
+        if not kind or not lvl:
+            continue
+        if lvl == 1:
+            res[kind]["pre"] = True
+            res[kind]["preText"] = ("대설" if kind == "snow" else "호우") + " 예비특보 (서울서남권)"
+        else:
+            lv = (lvl if kind == "snow" else lvl - 1)   # 대설: 주의보2·경보3 / 호우: 주의보1·경보2
+            res[kind]["level"] = max(res[kind]["level"], lv)
+    res["sample"] = "\n".join(sample)
     res["t6"] = "\n".join(lines) if lines else "(서울서남권 관련 줄 없음)\n--- 원문 앞부분 ---\n" + txt[:800]
     res["tmFc"] = datetime.now(KST).strftime("%Y%m%d%H%M")
     # 코드 설명(# 로 시작하는 줄)을 따로 저장: 특보종류·수준 코드 확인용
@@ -363,7 +382,7 @@ def main():
     except Exception as e:
         out["errors"].append("특보 받기 실패: %s" % e)
         wr = {"snow": {"level": 0, "pre": False}, "rain": {"level": 0, "pre": False}, "t6": "", "t7": ""}
-    out["warn"] = {"tmFc": wr.get("tmFc", ""), "t6": wr.get("t6", ""), "t7": wr.get("t7", ""), "source": wr.get("source", ""), "legend": wr.get("legend", "")}
+    out["warn"] = {"tmFc": wr.get("tmFc", ""), "t6": wr.get("t6", ""), "t7": wr.get("t7", ""), "source": wr.get("source", ""), "legend": wr.get("legend", ""), "sample": wr.get("sample", "")}
     if hours:
         out["snow"], out["rain"], out["slots"] = analyse(hours, wr)
     elif old.get("slots"):
