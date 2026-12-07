@@ -122,12 +122,58 @@ def join_lines(t):
     return out
 
 
-def get_warnings():
+def get_text(url, params):
+    q = urllib.parse.urlencode(dict(params, authKey=KEY))
+    req = urllib.request.Request(url + "?" + q, headers={"User-Agent": "Mozilla/5.0"})
+    try:
+        with urllib.request.urlopen(req, timeout=30) as r:
+            raw = r.read()
+    except urllib.error.HTTPError as e:
+        body = e.read().decode("utf-8", "replace")[:200].replace("\n", " ")
+        raise RuntimeError("HTTP %s 응답내용: %s" % (e.code, body))
+    for enc in ("utf-8", "euc-kr", "cp949"):
+        try:
+            return raw.decode(enc)
+        except UnicodeDecodeError:
+            pass
+    return raw.decode("utf-8", "replace")
+
+
+# 특보 종류 글자: R 호우, S 대설 / 수준: 1 예비특보, 2 주의보, 3 경보 (기상청 API허브 특보 현황 자료 형식)
+def warnings_from_hub_now():
+    txt = get_text("https://apihub.kma.go.kr/api/typ01/url/wrn_now_data.php",
+                   dict(fe="f", tm="", disp="0", help="0"))
+    if txt.lstrip().startswith("{"):
+        raise RuntimeError(txt[:200].replace("\n", " "))
+    res = {"snow": {"level": 0, "pre": False}, "rain": {"level": 0, "pre": False}, "t6": "", "t7": ""}
+    lines = []
+    for ln in txt.splitlines():
+        if not ln.strip() or ln.lstrip().startswith("#"):
+            continue
+        if "서울서남권" in ln:
+            lines.append(ln.strip())
+            cols = [c.strip() for c in re.split(r"[,\s]+", ln.strip()) if c.strip()]
+            wrn = next((c for c in cols if c in ("R", "S")), None)
+            lvl = next((int(c) for c in cols if c in ("1", "2", "3")), 0)
+            if not wrn or not lvl:
+                continue
+            key = "snow" if wrn == "S" else "rain"
+            if lvl == 1:
+                res[key]["pre"] = True
+                res[key]["preText"] = ("대설" if key == "snow" else "호우") + " 예비특보 (서울서남권)"
+            else:
+                lv = (lvl if key == "snow" else lvl - 1)   # 대설: 주의보2·경보3 / 호우: 주의보1·경보2
+                res[key]["level"] = max(res[key]["level"], lv)
+    res["t6"] = "\n".join(lines) if lines else "(서울서남권 관련 줄 없음)\n--- 원문 앞부분 ---\n" + txt[:800]
+    res["tmFc"] = datetime.now(KST).strftime("%Y%m%d%H%M")
+    return res
+
+
+def warnings_from_msg():
     today = datetime.now(KST)
     items = call(WRN_URL, dict(pageNo=1, numOfRows=100, stnId=109,
                                fromTmFc=(today - timedelta(days=6)).strftime("%Y%m%d"),
                                toTmFc=today.strftime("%Y%m%d")))
-    # 가장 최근 통보문의 '특보 발효 현황(t6)'과 '예비특보 발효 현황(t7)'을 씀
     items = sorted(items, key=lambda x: str(x.get("tmFc", "")))
     it = items[-1] if items else {}
     t6, t7 = it.get("t6", ""), it.get("t7", "")
@@ -140,7 +186,6 @@ def get_warnings():
         for w, lv in RAIN_WORDS.items():
             if w in ln and covers_southwest(ln.split(":", 1)[-1]):
                 res["rain"]["level"] = max(res["rain"]["level"], lv)
-    # 예비특보: '(1) 대설 예비특보' 제목 아래 'o 시각 : 지역' 줄들
     cur = None
     for ln in join_lines(t7):
         if "예비특보" in ln and ln.startswith("("):
@@ -150,6 +195,22 @@ def get_warnings():
             res[cur]["pre"] = True
             res[cur].setdefault("preText", ln)
     return res
+
+
+def get_warnings():
+    """여러 방법을 차례로 시도하고, 모두 실패하면 각 실패 이유를 모아서 알려 줌."""
+    tries = [("특보 통보문", warnings_from_msg)]
+    if IS_HUB:
+        tries.append(("특보 현황(API허브)", warnings_from_hub_now))
+    fails = []
+    for name, fn in tries:
+        try:
+            r = fn()
+            r["source"] = name
+            return r
+        except Exception as e:
+            fails.append("%s: %s" % (name, e))
+    raise RuntimeError(" / ".join(fails))
 
 
 # ---------- 단계·확률 계산 (임시 규칙: 발령 기록이 쌓이면 보정) ----------
@@ -294,7 +355,7 @@ def main():
     except Exception as e:
         out["errors"].append("특보 받기 실패: %s" % e)
         wr = {"snow": {"level": 0, "pre": False}, "rain": {"level": 0, "pre": False}, "t6": "", "t7": ""}
-    out["warn"] = {"tmFc": wr.get("tmFc", ""), "t6": wr.get("t6", ""), "t7": wr.get("t7", "")}
+    out["warn"] = {"tmFc": wr.get("tmFc", ""), "t6": wr.get("t6", ""), "t7": wr.get("t7", ""), "source": wr.get("source", "")}
     if hours:
         out["snow"], out["rain"], out["slots"] = analyse(hours, wr)
     elif old.get("slots"):
