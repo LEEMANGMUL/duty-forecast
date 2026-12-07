@@ -1,0 +1,289 @@
+# -*- coding: utf-8 -*-
+"""
+서남권 비상근무 예보 - 자료 받기·계산 스크립트
+GitHub Actions가 1시간마다 실행합니다. 결과는 duty/data.json 에 저장됩니다.
+필요한 것: 저장소 Secrets 에 KMA_KEY (공공데이터포털 일반 인증키, Decoding 값)
+"""
+import json, os, re, sys, urllib.parse, urllib.request
+from datetime import datetime, timedelta, timezone
+
+KST = timezone(timedelta(hours=9))
+KEY = os.environ.get("KMA_KEY", "").strip()
+HERE = os.path.dirname(os.path.abspath(__file__))
+OUT = os.path.join(HERE, "data.json")
+
+# 서울서남권 7개 구가 걸치는 기상청 격자 (구청·동 위치로 계산 + 기상청 격자표)
+GRIDS = [(58, 126), (58, 125), (58, 124), (59, 124), (59, 125), (59, 126)]
+
+FCST_URL = "http://apis.data.go.kr/1360000/VilageFcstInfoService_2.0/getVilageFcst"
+WRN_URL = "http://apis.data.go.kr/1360000/WthrWrnInfoService/getPwnStatus"
+
+
+def call(url, params):
+    q = urllib.parse.urlencode(dict(params, serviceKey=KEY, dataType="JSON"))
+    with urllib.request.urlopen(url + "?" + q, timeout=30) as r:
+        txt = r.read().decode("utf-8")
+    try:
+        data = json.loads(txt)
+    except ValueError:
+        raise RuntimeError("JSON이 아닌 응답: " + txt[:200])
+    head = data.get("response", {}).get("header", {})
+    if head.get("resultCode") not in ("00", None):
+        raise RuntimeError("API 오류 %s %s" % (head.get("resultCode"), head.get("resultMsg")))
+    items = data.get("response", {}).get("body", {}).get("items", {})
+    items = items.get("item", []) if isinstance(items, dict) else []
+    return items if isinstance(items, list) else [items]
+
+
+def latest_base(now):
+    # 단기예보 발표: 02,05,08,11,14,17,20,23시 (발표 후 약 10분 뒤 제공)
+    t = now - timedelta(minutes=15)
+    for h in (23, 20, 17, 14, 11, 8, 5, 2):
+        if t.hour >= h:
+            return t.strftime("%Y%m%d"), "%02d00" % h
+    y = t - timedelta(days=1)
+    return y.strftime("%Y%m%d"), "2300"
+
+
+def num(v, unit):
+    """'적설없음' '1.0cm 미만' '3.2cm' '5.0cm 이상' '30.0~50.0mm' 같은 글자를 숫자로."""
+    if v is None:
+        return 0.0
+    s = str(v)
+    if "없음" in s:
+        return 0.0
+    nums = [float(x) for x in re.findall(r"\d+(?:\.\d+)?", s)]
+    if not nums:
+        return 0.0
+    if "미만" in s:
+        return nums[0] / 2
+    return max(nums)  # 범위는 큰 쪽(보수적으로)
+
+
+def get_forecast():
+    base_date, base_time = latest_base(datetime.now(KST))
+    hours = {}  # 'YYYYMMDDHH' -> 격자 중 최댓값
+    for nx, ny in GRIDS:
+        items = call(FCST_URL, dict(pageNo=1, numOfRows=1500, base_date=base_date,
+                                    base_time=base_time, nx=nx, ny=ny))
+        for it in items:
+            k = it["fcstDate"] + it["fcstTime"][:2]
+            h = hours.setdefault(k, {"pop": 0, "sno": 0.0, "pcp": 0.0, "pty": 0})
+            c, v = it["category"], it["fcstValue"]
+            if c == "POP":
+                h["pop"] = max(h["pop"], int(float(v)))
+            elif c == "SNO":
+                h["sno"] = max(h["sno"], num(v, "cm"))
+            elif c == "PCP":
+                h["pcp"] = max(h["pcp"], num(v, "mm"))
+            elif c == "PTY":
+                h["pty"] = max(h["pty"], int(float(v)))
+    return base_date + base_time, dict(sorted(hours.items()))
+
+
+SNOW_WORDS = {"대설경보": 3, "대설주의보": 2}
+RAIN_WORDS = {"호우경보": 2, "호우주의보": 1}
+
+
+def covers_southwest(text):
+    """특보 문장에 서울서남권이 포함되는지. '서울' 단독(구역 나눔 없이 서울 전체)도 포함으로 봄."""
+    if "서울서남권" in text:
+        return True
+    return re.search(r"서울(?![동서남북(])", text) is not None
+
+
+def join_lines(t):
+    out = []
+    for ln in (t or "").splitlines():
+        ln = ln.strip()
+        if not ln:
+            continue
+        if out and not re.match(r"^(o|ㅇ|○|\(\d+\))", ln):
+            out[-1] += " " + ln
+        else:
+            out.append(ln)
+    return out
+
+
+def get_warnings():
+    items = call(WRN_URL, dict(pageNo=1, numOfRows=10))
+    it = items[0] if items else {}
+    t6, t7 = it.get("t6", ""), it.get("t7", "")
+    res = {"snow": {"level": 0, "pre": False}, "rain": {"level": 0, "pre": False},
+           "tmFc": str(it.get("tmFc", "")), "t6": t6, "t7": t7}
+    for ln in join_lines(t6):
+        for w, lv in SNOW_WORDS.items():
+            if w in ln and covers_southwest(ln.split(":", 1)[-1]):
+                res["snow"]["level"] = max(res["snow"]["level"], lv)
+        for w, lv in RAIN_WORDS.items():
+            if w in ln and covers_southwest(ln.split(":", 1)[-1]):
+                res["rain"]["level"] = max(res["rain"]["level"], lv)
+    # 예비특보: '(1) 대설 예비특보' 제목 아래 'o 시각 : 지역' 줄들
+    cur = None
+    for ln in join_lines(t7):
+        if "예비특보" in ln and ln.startswith("("):
+            cur = "snow" if "대설" in ln else "rain" if "호우" in ln else None
+            continue
+        if cur and covers_southwest(ln.split(":", 1)[-1]):
+            res[cur]["pre"] = True
+            res[cur].setdefault("preText", ln)
+    return res
+
+
+# ---------- 단계·확률 계산 (임시 규칙: 발령 기록이 쌓이면 보정) ----------
+SNOW_TH = [(10, 3), (5, 2), (1, 1)]   # 서울시 강설 대응 단계 (cm 이상 -> 단계)
+
+
+def snow_stage(total):
+    for th, st in SNOW_TH:
+        if total >= th:
+            return st
+    return 0.5 if total > 0 else 0   # 0.5 = 보강
+
+
+def prob(amount, th, pop):
+    if amount >= th:
+        return pop
+    if amount >= th * 0.6:
+        return pop * 0.5
+    return pop * 0.1 if amount > 0 else 0
+
+
+def analyse(hours, wr):
+    keys = list(hours.keys())
+    now_k = datetime.now(KST).strftime("%Y%m%d%H")
+    keys = [k for k in keys if k >= now_k]
+    H = [dict(hours[k], k=k) for k in keys]
+
+    # 눈: 연속으로 눈이 오는 구간(이벤트)별 총 적설
+    events, cur = [], None
+    for i, h in enumerate(H):
+        if h["sno"] > 0:
+            if cur is None:
+                cur = {"start": i, "end": i, "total": 0.0, "pop": 0}
+                events.append(cur)
+            cur["end"] = i
+            cur["total"] += h["sno"]
+            cur["pop"] = max(cur["pop"], h["pop"])
+        elif cur is not None and i - cur["end"] > 3:
+            cur = None
+    for h in H:
+        h["snowStage"] = 0
+    for e in events:
+        st = snow_stage(e["total"])
+        for i in range(e["start"], e["end"] + 1):
+            H[i]["snowStage"] = st
+            H[i]["snowEvent"] = round(e["total"], 1)
+
+    # 비: 3시간·12시간 누적
+    for i, h in enumerate(H):
+        s3 = sum(x["pcp"] for x in H[i:i + 3])
+        s12 = sum(x["pcp"] for x in H[i:i + 12])
+        h["r3"], h["r12"] = round(s3, 1), round(s12, 1)
+        h["rainStage"] = 2 if (s3 >= 90 or s12 >= 180) else 1 if (s3 >= 60 or s12 >= 110) else 0
+
+    win = H[:24]  # 앞으로 24시간
+    # ---- 눈 확률
+    ev = [e for e in events if e["start"] < 24]
+    tot = max([e["total"] for e in ev], default=0.0)
+    pop = max([e["pop"] for e in ev], default=max([h["pop"] for h in win], default=0))
+    p = {
+        "boost": pop if tot > 0 else 0,
+        "s1": prob(tot, 1, pop), "s2": prob(tot, 5, pop), "s3": prob(tot, 10, pop),
+    }
+    lv, pre = wr["snow"]["level"], wr["snow"]["pre"]
+    if pre:
+        p["s2"] = min(95, p["s2"] + 20)
+        p["s1"] = max(p["s1"], pop)
+        p["boost"] = max(p["boost"], 90)
+    if lv >= 2:
+        p["s2"] = p["s1"] = p["boost"] = 100
+    if lv >= 3:
+        p["s3"] = 100
+    p["s1"] = max(p["s1"], p["s2"]); p["boost"] = max(p["boost"], p["s1"])
+    snow = {"total24": round(tot, 1), "pop": pop, "level": lv, "pre": pre,
+            "preText": wr["snow"].get("preText", ""),
+            "probs": {k: round(min(v, 100)) for k, v in p.items()}}
+    first = next((h["k"] for h in win if h["sno"] > 0), None)
+    if first:
+        t = datetime.strptime(first, "%Y%m%d%H") - timedelta(hours=3)
+        snow["start"], snow["callTime"] = first, t.strftime("%Y%m%d%H")
+
+    # ---- 비 확률
+    m3 = max([h["r3"] for h in win], default=0.0)
+    m12 = max([h["r12"] for h in win], default=0.0)
+    rpop = max([h["pop"] for h in win], default=0)
+    q = {"s1": max(prob(m3, 60, rpop), prob(m12, 110, rpop)),
+         "s2": max(prob(m3, 90, rpop), prob(m12, 180, rpop))}
+    lv, pre = wr["rain"]["level"], wr["rain"]["pre"]
+    if pre:
+        q["s1"] = min(95, q["s1"] + 20)
+    if lv >= 1:
+        q["s1"] = 100
+    if lv >= 2:
+        q["s2"] = 100
+    q["s1"] = max(q["s1"], q["s2"])
+    q["boost"] = 95 if pre else q["s1"]
+    if lv >= 1:
+        q["boost"] = 100
+    rain = {"max3": m3, "max12": m12, "pop": rpop, "level": lv, "pre": pre,
+            "preText": wr["rain"].get("preText", ""),
+            "probs": {k: round(min(v, 100)) for k, v in q.items()}}
+
+    # ---- 3시간 칸 (00·03·…·21시 단위로 맞춤, 최대 3일)
+    groups = {}
+    for h in H:
+        key = h["k"][:8] + "%02d" % (int(h["k"][8:10]) // 3 * 3)
+        groups.setdefault(key, []).append(h)
+    slots = []
+    for key, g in groups.items():
+        slots.append({
+            "k": key,
+            "snow": max(x["snowStage"] for x in g),
+            "rain": max(x["rainStage"] for x in g),
+            "sno": round(sum(x["sno"] for x in g), 1),
+            "snoEvent": max(x.get("snowEvent", 0) for x in g),
+            "pcp": round(sum(x["pcp"] for x in g), 1),
+            "r3": max(x["r3"] for x in g),
+            "r12": max(x["r12"] for x in g),
+            "pop": max(x["pop"] for x in g),
+        })
+    return snow, rain, slots
+
+
+def main():
+    old = {}
+    if os.path.exists(OUT):
+        try:
+            old = json.load(open(OUT, encoding="utf-8"))
+        except Exception:
+            old = {}
+    out = {"updated": datetime.now(KST).strftime("%Y-%m-%d %H:%M"), "errors": []}
+    if not KEY:
+        out["errors"].append("KMA_KEY(인증키)가 설정되지 않았습니다.")
+    try:
+        base, hours = get_forecast()
+        out["base"] = base
+    except Exception as e:
+        out["errors"].append("예보 받기 실패: %s" % e)
+        hours = {}
+    try:
+        wr = get_warnings()
+    except Exception as e:
+        out["errors"].append("특보 받기 실패: %s" % e)
+        wr = {"snow": {"level": 0, "pre": False}, "rain": {"level": 0, "pre": False}, "t6": "", "t7": ""}
+    out["warn"] = {"tmFc": wr.get("tmFc", ""), "t6": wr.get("t6", ""), "t7": wr.get("t7", "")}
+    if hours:
+        out["snow"], out["rain"], out["slots"] = analyse(hours, wr)
+    elif old.get("slots"):
+        # 예보를 못 받으면 이전 결과를 그대로 두고 오류만 표시
+        for k in ("base", "snow", "rain", "slots"):
+            if k in old:
+                out[k] = old[k]
+        out["stale"] = True
+    json.dump(out, open(OUT, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    print(json.dumps({"updated": out["updated"], "errors": out["errors"]}, ensure_ascii=False))
+
+
+if __name__ == "__main__":
+    main()
