@@ -132,6 +132,15 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function kdate(k){ return new Date(+k.slice(0,4), +k.slice(4,6)-1, +k.slice(6,8), +(k.slice(8,10)||0)); }
 function ktxt(k){ const d=kdate(k); return (d.getMonth()+1)+'월 '+d.getDate()+'일 '+String(d.getHours()).padStart(2,'0')+'시'; }
+let BASIS = '앞으로 24시간';
+function setBasis(D){
+  const m = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):\d{2}/.exec(D.updated || '');
+  if (!m) return;
+  const st = new Date(+m[1], +m[2]-1, +m[3], +m[4]);
+  const en = new Date(st.getTime() + 24*3600*1000);
+  const f = d => (d.getMonth()+1)+'월 '+d.getDate()+'일 '+String(d.getHours()).padStart(2,'0')+'시';
+  BASIS = '<b>' + f(st) + ' 기준</b> · ' + f(en) + '까지 24시간';
+}
 function word(p){ return p>=70?'발령될 가능성이 높아요':p>=40?'발령될 수도 있어요':p>=15?'가능성이 낮아요':'거의 없어요'; }
 function color(p){ return p>=70?'#B4520F':p>=40?'#9A6A00':'#4A505A'; }
 
@@ -143,7 +152,7 @@ function hero(el, title, d, rows, warnName, extra){
   const warnTag = (lv||pre) ? '<span class="tag t-fix">확정 · 기상청 발표</span>' : '';
   el.innerHTML =
     '<div class="label">'+title+'</div>'+
-    '<div class="info">앞으로 24시간 · 보강 이상</div>'+
+    '<div class="info">'+BASIS+' · 보강 이상</div>'+
     '<div class="big" style="color:'+color(p)+'">'+p+'%</div>'+
     '<div class="say">'+word(p)+'</div>'+
     '<span class="tag t-est">추정 · 예보로 계산</span>'+
@@ -206,6 +215,7 @@ async function load(){
   try { D = await (await fetch('data.json?t='+Date.now())).json(); }
   catch(e){ $('meta').textContent='자료를 불러오지 못했습니다.'; return; }
   try { M = await (await fetch('manual.json?t='+Date.now())).json(); } catch(e){}
+  setBasis(D);
   $('meta').innerHTML = '마지막 갱신 '+esc(D.updated||'–')+(D.base?'<br>기상청 예보 발표 '+esc(ktxt(D.base.slice(0,10)))+' '+esc(D.base.slice(10,12))+'분':'')+(D.stale?'<br><b style="color:#7A1F12">이전 자료 표시 중</b>':'');
   if(D.errors && D.errors.length) $('errors').innerHTML = '<div class="err"><b>자료 받기 문제</b><br>'+D.errors.map(esc).join('<br>')+'</div>';
   $('seoulOrder').textContent = M.seoulOrder || '발령 없음';
@@ -227,6 +237,22 @@ async function load(){
     const b = D.rain ? (D.rain.probs[k] ?? 0) / 100 : 0;
     return Math.round((1 - (1 - a) * (1 - b)) * 100);
   };
+  const stName = v => (ST[v] || ST[0])[0];
+  function timeBox(){
+    const items = [];
+    if (D.snow && D.snow.level) items.push(['지금', '대설특보 발효 중 → 눈 ' + stName(D.snow.level) + ' 이상', 't-fix', '확정']);
+    else if (D.snow && D.snow.callTime) items.push([ktxt(D.snow.callTime) + ' 전후', '눈 시작 ' + ktxt(D.snow.start) + ' 예상, 3시간 전 발령 관행 적용 (예상 ' + stName(D.snow.startStage) + ')', 't-est', '추정']);
+    if (D.rain && D.rain.level) items.push(['지금', '호우특보 발효 중 → 비 ' + stName(D.rain.level) + ' 이상', 't-fix', '확정']);
+    else if (D.rain && D.rain.start) items.push([ktxt(D.rain.start) + ' 전후', '비가 호우주의보 기준(3시간 60mm·12시간 110mm)에 처음 닿는 시각 (예상 ' + stName(D.rain.startStage) + ')', 't-est', '추정']);
+    let h = '<div style="margin-top:8px;background:#F7F8FA;border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;gap:8px">' +
+            '<div class="info" style="font-weight:700">발령되면 언제부터?</div>';
+    if (!items.length) h += '<div style="font-size:18px;font-weight:900">앞으로 48시간 안에 예상 없음</div>';
+    items.forEach(([t, why, cls, g]) => {
+      h += '<div style="display:flex;flex-direction:column;gap:2px"><div style="font-size:22px;font-weight:900">' + esc(t) + '</div>' +
+           '<div class="small">' + esc(why) + ' <span class="tag ' + cls + '" style="margin-left:4px">' + g + '</span></div></div>';
+    });
+    return h + '</div>';
+  }
   if (D.snow || D.rain) {
     const P = comb('boost');
     const sb = D.snow ? D.snow.probs.boost : 0, rb = D.rain ? D.rain.probs.boost : 0;
@@ -236,10 +262,12 @@ async function load(){
       '<div style="display:flex;flex-wrap:wrap;gap:28px;align-items:center">' +
       '<div style="flex:1 1 300px;display:flex;flex-direction:column;gap:8px">' +
         '<div class="label" style="font-size:17px;font-weight:900">금천구 비상근무 발령 확률</div>' +
-        '<div class="info">앞으로 24시간 · 눈 또는 비로 보강 이상</div>' +
+        '<div class="info" style="font-size:15px">' + BASIS + ' · 눈 또는 비로 보강 이상</div>' +
+        (D.base ? '<div class="small">기상청 ' + esc(ktxt(D.base.slice(0,10))) + ' 발표 예보 사용</div>' : '') +
         '<div class="big" style="font-size:104px;color:' + color(P) + '">' + P + '%</div>' +
         '<div class="say" style="font-size:20px">' + word(P) + '</div>' +
         '<div class="info"><b>' + esc(cause) + '</b></div>' +
+        timeBox() +
         '<span class="tag t-est">추정 · 금천구는 서울서남권 기준을 따른다는 전제</span>' +
       '</div>' +
       '<div style="flex:1 1 360px;display:flex;flex-direction:column;gap:10px">' +

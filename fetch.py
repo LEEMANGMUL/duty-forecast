@@ -289,10 +289,12 @@ def analyse(hours, wr):
     snow = {"total24": round(tot, 1), "pop": pop, "level": lv, "pre": pre,
             "preText": wr["snow"].get("preText", ""),
             "probs": {k: round(min(v, 100)) for k, v in p.items()}}
-    first = next((h["k"] for h in win if h["sno"] > 0), None)
-    if first:
+    firsth = next((h for h in H[:48] if h["sno"] > 0), None)
+    if firsth:
+        first = firsth["k"]
         t = datetime.strptime(first, "%Y%m%d%H") - timedelta(hours=3)
         snow["start"], snow["callTime"] = first, t.strftime("%Y%m%d%H")
+        snow["startStage"] = firsth["snowStage"]
 
     # ---- 비 확률
     m3 = max([h["r3"] for h in win], default=0.0)
@@ -314,6 +316,10 @@ def analyse(hours, wr):
     rain = {"max3": m3, "max12": m12, "pop": rpop, "level": lv, "pre": pre,
             "preText": wr["rain"].get("preText", ""),
             "probs": {k: round(min(v, 100)) for k, v in q.items()}}
+    # 비: 3시간·12시간 누적이 호우특보 기준에 처음 닿는 시각 (앞으로 48시간)
+    rfirst = next((h for h in H[:48] if h["rainStage"] >= 1), None)
+    if rfirst:
+        rain["start"], rain["startStage"] = rfirst["k"], rfirst["rainStage"]
 
     # ---- 3시간 칸 (00·03·…·21시 단위로 맞춤, 최대 3일)
     groups = {}
