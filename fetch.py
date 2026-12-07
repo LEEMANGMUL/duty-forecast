@@ -26,7 +26,7 @@ else:
     BASE = "http://apis.data.go.kr/1360000"
     KEY_NAME = "serviceKey"
 FCST_URL = BASE + "/VilageFcstInfoService_2.0/getVilageFcst"
-WRN_URL = BASE + "/WthrWrnInfoService/getPwnStatus"
+WRN_URL = BASE + "/WthrWrnInfoService/getWthrWrnMsg"  # 기상특보 통보문 (서울 지점 109)
 
 
 def call(url, params):
@@ -43,6 +43,8 @@ def call(url, params):
     except ValueError:
         raise RuntimeError("JSON이 아닌 응답: " + txt[:200])
     head = data.get("response", {}).get("header", {})
+    if head.get("resultCode") == "03":   # NO_DATA: 해당 기간 자료 없음
+        return []
     if head.get("resultCode") not in ("00", None):
         raise RuntimeError("API 오류 %s %s" % (head.get("resultCode"), head.get("resultMsg")))
     items = data.get("response", {}).get("body", {}).get("items", {})
@@ -121,8 +123,13 @@ def join_lines(t):
 
 
 def get_warnings():
-    items = call(WRN_URL, dict(pageNo=1, numOfRows=10))
-    it = items[0] if items else {}
+    today = datetime.now(KST)
+    items = call(WRN_URL, dict(pageNo=1, numOfRows=100, stnId=109,
+                               fromTmFc=(today - timedelta(days=6)).strftime("%Y%m%d"),
+                               toTmFc=today.strftime("%Y%m%d")))
+    # 가장 최근 통보문의 '특보 발효 현황(t6)'과 '예비특보 발효 현황(t7)'을 씀
+    items = sorted(items, key=lambda x: str(x.get("tmFc", "")))
+    it = items[-1] if items else {}
     t6, t7 = it.get("t6", ""), it.get("t7", "")
     res = {"snow": {"level": 0, "pre": False}, "rain": {"level": 0, "pre": False},
            "tmFc": str(it.get("tmFc", "")), "t6": t6, "t7": t7}
