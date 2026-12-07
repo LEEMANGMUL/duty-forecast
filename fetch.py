@@ -4,7 +4,7 @@
 GitHub Actions가 1시간마다 실행합니다. 결과는 duty/data.json 에 저장됩니다.
 필요한 것: 저장소 Secrets 에 KMA_KEY (공공데이터포털 일반 인증키, Decoding 값)
 """
-import json, os, re, sys, urllib.parse, urllib.request
+import json, os, re, sys, urllib.error, urllib.parse, urllib.request
 from datetime import datetime, timedelta, timezone
 
 KST = timezone(timedelta(hours=9))
@@ -15,14 +15,29 @@ OUT = os.path.join(HERE, "data.json")
 # 서울서남권 7개 구가 걸치는 기상청 격자 (구청·동 위치로 계산 + 기상청 격자표)
 GRIDS = [(58, 126), (58, 125), (58, 124), (59, 124), (59, 125), (59, 126)]
 
-FCST_URL = "http://apis.data.go.kr/1360000/VilageFcstInfoService_2.0/getVilageFcst"
-WRN_URL = "http://apis.data.go.kr/1360000/WthrWrnInfoService/getPwnStatus"
+# 인증키 종류에 따라 주소를 고릅니다.
+#  - 공공데이터포털 키: 길고 % 또는 = 가 섞인 경우가 많음
+#  - 기상청 API허브 키: 22자 안팎 (예: P_Jsj8k...)
+IS_HUB = len(KEY) <= 30
+if IS_HUB:
+    BASE = "https://apihub.kma.go.kr/api/typ02/openApi"
+    KEY_NAME = "authKey"
+else:
+    BASE = "http://apis.data.go.kr/1360000"
+    KEY_NAME = "serviceKey"
+FCST_URL = BASE + "/VilageFcstInfoService_2.0/getVilageFcst"
+WRN_URL = BASE + "/WthrWrnInfoService/getPwnStatus"
 
 
 def call(url, params):
-    q = urllib.parse.urlencode(dict(params, serviceKey=KEY, dataType="JSON"))
-    with urllib.request.urlopen(url + "?" + q, timeout=30) as r:
-        txt = r.read().decode("utf-8")
+    q = urllib.parse.urlencode(dict(params, dataType="JSON", **{KEY_NAME: KEY}))
+    req = urllib.request.Request(url + "?" + q, headers={"User-Agent": "Mozilla/5.0"})
+    try:
+        with urllib.request.urlopen(req, timeout=30) as r:
+            txt = r.read().decode("utf-8", "replace")
+    except urllib.error.HTTPError as e:
+        body = e.read().decode("utf-8", "replace")[:300].replace("\n", " ")
+        raise RuntimeError("HTTP %s (%s) 응답내용: %s" % (e.code, "API허브" if IS_HUB else "공공데이터포털", body))
     try:
         data = json.loads(txt)
     except ValueError:
