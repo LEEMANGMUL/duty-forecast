@@ -2,167 +2,243 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>서남권 비상근무 예보 (금천구 공무원용)</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#F5F5F7">
+<title>금천구 비상근무 발령 확률</title>
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable.min.css">
 <style>
+:root{
+  --bg:#F5F5F7; --card:#FFFFFF; --ink:#1D1D1F; --ink2:#6E6E73; --line:rgba(0,0,0,.08);
+  --track:#E8E8ED; --accent:#AEAEB2; --accentText:#6E6E73;
+  --radius:22px;
+}
 *{box-sizing:border-box}
-body{margin:0;background:#F4F5F7;color:#15171A;font-family:'Noto Sans KR',system-ui,sans-serif}
-a{color:#1F4E8C}
-.top{background:#15171A;color:#fff;padding:12px 20px;font-size:14px;text-align:center;line-height:1.6}
-.top b{color:#F5C26B;margin-right:8px}
-.wrap{max-width:1200px;margin:0 auto;padding:28px 20px 48px;display:flex;flex-direction:column;gap:22px}
-.head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:12px}
-.head h1{margin:4px 0;font-size:32px;font-weight:900;letter-spacing:-.5px}
-.sub{font-size:15px;color:#4A505A}
-.kicker{font-size:14px;font-weight:700;color:#1F4E8C}
-.meta{font-size:13px;color:#4A505A;text-align:right;line-height:1.7}
-.err{background:#FDECEA;border:1px solid #E8A39A;color:#7A1F12;border-radius:12px;padding:14px 16px;font-size:14px;line-height:1.7}
-.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:16px}
-.card{background:#fff;border:1px solid #DDE1E7;border-radius:16px;padding:22px;display:flex;flex-direction:column;gap:10px}
-.hero{border:3px solid #15171A}
-.hero .label{font-size:15px;font-weight:700;color:#4A505A}
-.big{font-size:80px;line-height:1;font-weight:900;letter-spacing:-2px}
-.say{font-size:18px;font-weight:700}
-.bars{display:flex;flex-direction:column;gap:9px;border-top:1px solid #EEF0F3;padding-top:12px}
-.bar{display:grid;grid-template-columns:84px 1fr 48px;gap:10px;align-items:center;font-size:14px}
-.track{height:12px;background:#ECEEF1;border-radius:6px;overflow:hidden}
-.fill{height:100%;border-radius:6px}
-.tag{align-self:flex-start;font-size:12px;font-weight:700;padding:3px 8px;border-radius:6px}
-.t-fix{background:#15171A;color:#fff}.t-fc{background:#1F4E8C;color:#fff}.t-est{background:#E3E6EB;color:#3A3F47}
-.info{font-size:14px;color:#4A505A;line-height:1.7}
-.warn{font-size:22px;font-weight:900}
-h2{margin:0;font-size:20px;font-weight:900}
-.legend{display:flex;flex-wrap:wrap;gap:6px;font-size:13px}
-.legend span{padding:3px 9px;border-radius:6px;font-weight:700}
-.scroll{overflow-x:auto}
-.tl{min-width:720px;display:flex;flex-direction:column;gap:6px}
-.row{display:grid;grid-template-columns:96px repeat(8,minmax(0,1fr));gap:6px}
-.row.h{font-size:13px;color:#4A505A;font-weight:700;text-align:center}
-.day{display:flex;flex-direction:column;justify-content:center;font-size:14px}
-.day small{font-size:12px;color:#4A505A}
-.cell{border:0;border-radius:8px;height:48px;font:inherit;font-size:14px;font-weight:700;cursor:pointer}
-.cell.past{background:#F7F8FA;color:#A0A6AF;cursor:default}
-.cell.sel{outline:3px solid #15171A;outline-offset:2px}
-.detail{border-top:1px solid #EEF0F3;padding-top:12px;font-size:14px;line-height:1.8}
-.detail b{font-size:15px}
-.crit{display:grid;grid-template-columns:70px 1fr;gap:6px 12px;font-size:14px;line-height:1.5}
-.small{font-size:12px;color:#4A505A;line-height:1.6}
-details{font-size:13px;color:#4A505A}
-details pre{white-space:pre-wrap;background:#F7F8FA;padding:12px;border-radius:8px;font-family:inherit}
-.foot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;font-size:13px;color:#4A505A;border-top:1px solid #DDE1E7;padding-top:14px}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font-family:'Pretendard Variable',Pretendard,-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo',system-ui,'Noto Sans KR',sans-serif;
+  -webkit-font-smoothing:antialiased;letter-spacing:-.01em;line-height:1.45;word-break:keep-all;overflow-wrap:anywhere}
+b,strong{font-weight:650}
+.num{font-variant-numeric:tabular-nums;font-feature-settings:'tnum' 1}
+
+/* 상단 바 */
+.nav{position:sticky;top:0;z-index:5;background:rgba(245,245,247,.8);
+  -webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);
+  border-bottom:1px solid var(--line)}
+.nav-in{max-width:1024px;margin:0 auto;height:48px;padding:0 22px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.nav-t{font-size:15px;font-weight:650;letter-spacing:-.02em}
+.nav-s{font-size:12px;color:var(--ink2)}
+
+.wrap{max-width:1024px;margin:0 auto;padding:36px 22px 64px}
+
+/* 제목 */
+.head{margin:0 4px 22px}
+.h1{margin:0;font-size:clamp(28px,4.4vw,44px);font-weight:750;letter-spacing:-.035em;line-height:1.12}
+.basis{margin-top:8px;font-size:clamp(14px,1.6vw,17px);color:var(--ink2)}
+.basis b{color:var(--ink);font-weight:600}
+
+.err{background:#FFF4F2;border:1px solid #F3C7BF;color:#8A2416;border-radius:16px;padding:14px 16px;font-size:14px;line-height:1.6;margin-bottom:16px}
+.err b{display:block;margin-bottom:2px}
+
+/* 메인 카드 */
+.hero{background:var(--card);border-radius:28px;padding:40px 44px;display:grid;grid-template-columns:minmax(260px,340px) 1fr;gap:48px;align-items:center}
+.hero.loading{display:block;color:var(--ink2);font-size:15px}
+.ring{position:relative;width:100%;max-width:340px;aspect-ratio:1;margin:0 auto;container-type:inline-size}
+.ring svg{width:100%;height:100%;display:block;transform:rotate(-90deg)}
+.ring .trk{stroke:var(--track)}
+.ring .bar{stroke:var(--accent);transition:stroke-dashoffset .9s cubic-bezier(.2,.8,.2,1)}
+.ring .in{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.pct{font-size:40cqw;font-weight:760;letter-spacing:-.06em;line-height:.9;color:var(--accentText);display:flex;align-items:flex-start}
+.pct small{font-size:.32em;font-weight:650;letter-spacing:-.02em;margin:.2em 0 0 .06em}
+.ring .cap{margin-top:3.5cqw;font-size:clamp(12px,4.2cqw,15px);color:var(--ink2);font-weight:500}
+
+.side{display:flex;flex-direction:column;gap:18px;min-width:0}
+.verdict{display:flex;align-items:center;gap:12px;font-size:clamp(26px,3.2vw,36px);font-weight:750;letter-spacing:-.035em;line-height:1.15}
+.dot{width:12px;height:12px;border-radius:50%;background:var(--accent);flex:none}
+.cause{font-size:15px;color:var(--ink2);margin-top:-10px}
+.cause b{color:var(--ink);font-weight:600}
+
+/* 발령 예상 시각 위젯 */
+.when{background:var(--bg);border-radius:18px;padding:16px 18px}
+.when-k{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--ink2)}
+.when-k svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.6}
+.when-i{padding-top:8px}
+.when-i + .when-i{margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
+.when-v{font-size:clamp(22px,2.6vw,28px);font-weight:700;letter-spacing:-.03em;line-height:1.2}
+.when-w{margin-top:3px;font-size:13px;color:var(--ink2);line-height:1.5}
+.badge{display:inline-block;white-space:nowrap;font-size:11px;font-weight:600;padding:1px 7px;border-radius:999px;border:1px solid rgba(0,0,0,.14);color:var(--ink2);margin-left:4px;vertical-align:1px}
+.badge.fix{background:var(--ink);border-color:var(--ink);color:#fff}
+
+/* 단계별 세그먼트 */
+.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.seg > div{background:var(--bg);border-radius:14px;padding:12px 14px 13px}
+.seg .k{font-size:12px;color:var(--ink2);font-weight:500}
+.seg .v{font-size:22px;font-weight:700;letter-spacing:-.03em;margin:1px 0 8px}
+.seg .v small{font-size:.68em;font-weight:600;margin-left:1px}
+.meter{height:4px;border-radius:2px;background:var(--track);overflow:hidden}
+.meter i{display:block;height:100%;border-radius:2px}
+
+.est{font-size:12px;color:var(--ink2);line-height:1.5}
+
+/* 조용한 안내 */
+.notice{display:flex;gap:7px;align-items:flex-start;justify-content:center;margin:16px 8px 0;font-size:12.5px;color:var(--ink2);line-height:1.55;text-align:center}
+.notice svg{width:14px;height:14px;flex:none;margin-top:2px;stroke:currentColor;fill:none;stroke-width:1.5}
+
+/* 세부 정보 (iOS 목록 형태) */
+.lbl{margin:36px 6px 8px;font-size:13px;font-weight:600;color:var(--ink2)}
+.list{background:var(--card);border-radius:var(--radius);padding:0 20px;display:grid;grid-template-columns:1fr 1fr;column-gap:40px}
+.li{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:50px;padding:12px 0;border-bottom:1px solid var(--line);font-size:15px}
+.li:nth-last-child(-n+2){border-bottom:0}
+.li span{color:var(--ink2)}
+.li b{font-weight:600;text-align:right;display:flex;align-items:center;gap:7px}
+.li b i{width:8px;height:8px;border-radius:50%;flex:none}
+
+/* 자세히 보기 */
+details.more{background:var(--card);border-radius:var(--radius);margin-top:12px}
+details.more>summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:12px;padding:16px 20px;font-size:15px;font-weight:600}
+details.more>summary::-webkit-details-marker{display:none}
+details.more>summary span{font-weight:400;color:var(--ink2);font-size:13px;margin-left:6px}
+details.more>summary svg{width:16px;height:16px;stroke:var(--ink2);fill:none;stroke-width:1.8;transition:transform .2s;flex:none}
+details.more[open]>summary svg{transform:rotate(90deg)}
+.more-in{padding:0 20px 22px;border-top:1px solid var(--line)}
+.sec{margin-top:22px;display:flex;flex-direction:column;gap:10px}
+.sec h3{margin:0;font-size:17px;font-weight:700;letter-spacing:-.02em}
+.legend{display:flex;flex-wrap:wrap;gap:5px;font-size:11.5px}
+.legend span{padding:2px 8px;border-radius:999px;font-weight:600}
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.tl{min-width:620px;display:flex;flex-direction:column;gap:4px}
+.row{display:grid;grid-template-columns:64px repeat(8,minmax(0,1fr));gap:4px}
+.row.h{font-size:11.5px;color:var(--ink2);font-weight:500;text-align:center}
+.day{display:flex;flex-direction:column;justify-content:center;font-size:13px}
+.day b{font-weight:650}
+.day small{font-size:11px;color:var(--ink2)}
+.cell{border:0;border-radius:8px;height:38px;font:inherit;font-size:12.5px;font-weight:600;cursor:pointer}
+.cell.past{background:transparent;color:#8E8E93;cursor:default;border:1px dashed #D2D2D7}
+.cell.sel{outline:2px solid var(--ink);outline-offset:1px}
+.detail{font-size:13px;line-height:1.8;color:#3A3A3C;background:var(--bg);border-radius:12px;padding:10px 14px}
+.tag{display:inline-block;font-size:11px;font-weight:600;padding:1px 7px;border-radius:999px;margin-right:4px}
+.t-fix{background:var(--ink);color:#fff}.t-fc{background:#E4ECF6;color:#2F4D75}.t-est{background:#EDEDF0;color:#3A3A3C}
+.crit{display:grid;grid-template-columns:72px 1fr;gap:6px 12px;font-size:13.5px;line-height:1.5}
+.crit b{font-weight:650}
+.small{font-size:12.5px;color:var(--ink2);line-height:1.7}
+details.raw summary{cursor:pointer}
+pre{white-space:pre-wrap;background:var(--bg);padding:12px;border-radius:10px;font-family:inherit;font-size:12px;color:#3A3A3C}
+
+.foot{margin-top:32px;font-size:12px;color:var(--ink2);text-align:center;line-height:1.8}
+
+/* 휴대폰 */
+@media (max-width:760px){
+  .nav-in{padding:0 16px;height:44px}
+  .wrap{padding:22px 14px 48px}
+  .head{margin:0 6px 16px}
+  .hero{grid-template-columns:1fr;gap:18px;padding:22px 16px 18px;border-radius:24px}
+  .ring{max-width:232px}
+  .when{padding:14px 16px}
+  .when-w{font-size:12.5px}
+  .verdict{justify-content:center;font-size:27px;margin-top:2px}
+  .cause{text-align:center}
+  .side{gap:16px}
+  .seg > div{padding:10px 11px 12px}
+  .seg .v{font-size:20px}
+  .est{text-align:center}
+  .list{grid-template-columns:1fr;padding:0 16px}
+  .li:nth-last-child(2){border-bottom:1px solid var(--line)}
+  .li{font-size:14.5px;min-height:46px}
+  details.more>summary{padding:15px 16px}
+  .more-in{padding:0 16px 18px}
+}
+@media (prefers-reduced-motion:reduce){.ring .bar{transition:none}}
 </style>
 </head>
 <body>
-<div class="top"><b>공식 발령 아님</b>기상청 예보로 추정한 결과입니다. 실제 발령은 구 재난안전대책본부 문자로 확인하세요.</div>
-<div class="wrap">
+<header class="nav"><div class="nav-in">
+  <div class="nav-t">금천구 비상근무</div>
+  <div class="nav-s">예보 기반 추정 · 공식 발령 아님</div>
+</div></header>
+
+<main class="wrap">
   <div class="head">
-    <div>
-      <div class="kicker">금천구 공무원용 · 눈·비</div>
-      <h1>서남권 비상근무 예보</h1>
-      <div class="sub">기상청 서울서남권 특보·예보를 서울시 비상근무 기준에 맞춰 계산합니다.</div>
-    </div>
-    <div class="meta" id="meta">불러오는 중…</div>
+    <h1 class="h1">금천구 비상근무 발령 확률</h1>
+    <div class="basis m-basis" id="basis">불러오는 중…</div>
   </div>
+
   <div id="errors"></div>
 
-  <div class="card" id="gcHero" style="border:4px solid #15171A;padding:28px"></div>
+  <section class="hero loading" id="main"></section>
 
-  <div class="grid2">
-    <div class="card hero" id="snowHero"></div>
-    <div class="card hero" id="rainHero"></div>
-  </div>
+  <p class="notice">
+    <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5"/><path d="M8 7.2v4M8 4.9v.1" stroke-linecap="round"/></svg>
+    <span>공식 발령이 아닙니다. 실제 발령은 구 재난안전대책본부 문자로 확인하세요.</span>
+  </p>
 
-  <div class="card">
-    <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;align-items:center">
-      <h2>서울시 전체 발령</h2><span class="tag t-est">직접 입력</span>
-    </div>
-    <div class="warn" id="seoulOrder">–</div>
-    <div class="info">서남권 특보가 없어도 시 전체 발령이 나면 여기에 적어 둡니다.</div>
-  </div>
+  <div class="lbl">세부 정보</div>
+  <div class="list" id="mini"></div>
 
-  <div class="card" id="snowTL"></div>
-  <div class="card" id="rainTL"></div>
-
-  <div class="grid2">
-    <div class="card">
-      <h2>눈 판단 기준</h2>
-      <div class="crit">
-        <b>보강</b><span>적설 1cm 미만 예보</span>
-        <b>1단계</b><span>적설 5cm 미만 예보</span>
-        <b>2단계</b><span>5cm 이상 예보 · 대설주의보</span>
-        <b>3단계</b><span>10cm 이상 예보 · 대설경보</span>
+  <details class="more">
+    <summary><div>자세히 보기<span>시간표 · 기준 · 계산 방법</span></div>
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" stroke-linecap="round" stroke-linejoin="round"/></svg></summary>
+    <div class="more-in">
+      <div class="sec" id="snowTL"></div>
+      <div class="sec" id="rainTL"></div>
+      <div class="sec">
+        <h3>판단 기준</h3>
+        <div class="crit">
+          <b>눈 보강</b><span>적설 1cm 미만 예보</span>
+          <b>눈 1단계</b><span>적설 5cm 미만 예보</span>
+          <b>눈 2단계</b><span>5cm 이상 예보 · 대설주의보</span>
+          <b>눈 3단계</b><span>10cm 이상 예보 · 대설경보</span>
+          <b>비 보강</b><span>호우 예비특보 (추정)</span>
+          <b>비 1단계</b><span>호우주의보 · 3시간 60mm 또는 12시간 110mm 이상 예상</span>
+          <b>비 2단계</b><span>호우경보 · 3시간 90mm 또는 12시간 180mm 이상 예상</span>
+        </div>
+        <div class="small">근거: 서울시 강설 대응 단계(보도), 기상청 호우특보 기준, 서울시 보도(호우주의보 1단계·경보 2단계). 금천구가 서울서남권 특보를 따른다는 것은 전제(추정)입니다.</div>
       </div>
-      <div class="small">근거: 서울시 강설 대응 단계(보도자료). 예보 단계와 특보 단계 중 높은 쪽을 표시합니다. 대설 예비특보는 확률을 올리는 데 씁니다.</div>
-    </div>
-    <div class="card">
-      <h2>비 판단 기준</h2>
-      <div class="crit">
-        <b>보강</b><span>호우 예비특보 (추정)</span>
-        <b>1단계</b><span>호우주의보 · 3시간 60mm 또는 12시간 110mm 이상 예상</span>
-        <b>2단계</b><span>호우경보 · 3시간 90mm 또는 12시간 180mm 이상 예상</span>
+      <div class="sec">
+        <h3>확률 계산 방법 (임시 규칙)</h3>
+        <div class="small">
+          서남권 격자 중 가장 많이 올 곳의 앞으로 24시간 예보를 씁니다.<br>
+          예보량이 기준 이상이면 확률 = 기상청 강수확률, 기준의 60% 이상이면 그 절반, 그보다 적으면 10분의 1.<br>
+          예비특보가 나오면 위 단계 확률 +20%p(최대 95%), 특보 발효 중이면 그 단계 100%.<br>
+          금천구 확률 = 100% − (눈으로 발령 안 될 확률 × 비로 발령 안 될 확률).<br>
+          실제 발령 기록으로 아직 보정하지 않았습니다.
+        </div>
+        <details class="raw"><summary class="small">기상청 특보 원문</summary><pre id="raw">–</pre></details>
       </div>
-      <div class="small">근거: 기상청 호우특보 기준, 서울시 보도(주의보 1단계·경보 2단계). 보강 기준은 공개 문서로 확인 전입니다.</div>
     </div>
-  </div>
+  </details>
 
-  <div class="card">
-    <h2>확률은 이렇게 계산해요</h2>
-    <div class="info">
-      서남권 7개 구 격자 중 가장 많이 올 곳의 예보를 씁니다(앞으로 24시간).<br>
-      예보량이 기준 이상이면 확률 = 기상청 강수확률, 기준의 60% 이상이면 그 절반, 그보다 적으면 10분의 1.<br>
-      예비특보가 나오면 위 단계 확률을 20%p 올리고, 특보가 발효되면 그 단계는 100%로 표시합니다.
-    </div>
-    <span class="tag t-est">임시 규칙 · 실제 발령 기록으로 아직 보정 전</span>
-    <details><summary>기상청 특보 원문 보기</summary><pre id="raw">–</pre></details>
-  </div>
-
-  <div class="foot">
-    <span>자료: 기상청 단기예보·기상특보 조회서비스(공공데이터포털) · 1시간마다 자동 갱신</span>
-    <span>서울서남권 = 강서·양천·구로·영등포·동작·금천·관악</span>
-  </div>
-</div>
+  <div class="foot" id="foot">자료: 기상청 API허브 단기예보·특보 현황 · 매시 자동 갱신<br>서울서남권 = 강서·양천·구로·영등포·동작·금천·관악</div>
+</main>
 
 <script>
-const ST = {0:['평시','#ECEEF1','#4A505A'],0.5:['보강','#D6E6F5','#163A69'],1:['1단계','#F5C26B','#3D2A00'],2:['2단계','#E8833A','#1F1300'],3:['3단계','#A63A1F','#FFFFFF']};
+// 단계 이름과 시간표 칸 색 [이름, 배경, 글자]
+const ST = {0:['평시','#F2F2F7','#6E6E73'],0.5:['보강','#E4ECF6','#2F4D75'],1:['1단계','#FFE8BF','#7A4300'],2:['2단계','#FFC59A','#6B2600'],3:['3단계','#D2361F','#FFFFFF']};
 const HOURS = ['00','03','06','09','12','15','18','21'];
 const WD = ['일','월','화','수','목','금','토'];
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-function kdate(k){ return new Date(+k.slice(0,4), +k.slice(4,6)-1, +k.slice(6,8), +(k.slice(8,10)||0)); }
-function ktxt(k){ const d=kdate(k); return (d.getMonth()+1)+'월 '+d.getDate()+'일 '+String(d.getHours()).padStart(2,'0')+'시'; }
-let BASIS = '앞으로 24시간';
-function setBasis(D){
-  const m = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):\d{2}/.exec(D.updated || '');
-  if (!m) return;
-  const st = new Date(+m[1], +m[2]-1, +m[3], +m[4]);
-  const en = new Date(st.getTime() + 24*3600*1000);
-  const f = d => (d.getMonth()+1)+'월 '+d.getDate()+'일 '+String(d.getHours()).padStart(2,'0')+'시';
-  BASIS = '<b>' + f(st) + ' 기준</b> · ' + f(en) + '까지 24시간';
-}
-function word(p){ return p>=70?'발령될 가능성이 높아요':p>=40?'발령될 수도 있어요':p>=15?'가능성이 낮아요':'거의 없어요'; }
-function color(p){ return p>=70?'#B4520F':p>=40?'#9A6A00':'#4A505A'; }
+const kdate = k => new Date(+k.slice(0,4), +k.slice(4,6)-1, +k.slice(6,8), +(k.slice(8,10)||0));
+const fmt = d => (d.getMonth()+1)+'월 '+d.getDate()+'일 '+String(d.getHours()).padStart(2,'0')+'시';
+const ktxt = k => fmt(kdate(k));
+const stName = v => (ST[v] || ST[0])[0];
 
-function hero(el, title, d, rows, warnName, extra){
-  if(!d){ el.innerHTML='<div class="label">'+title+'</div><div class="info">아직 자료가 없습니다.</div>'; return; }
-  const p = d.probs.boost;
-  const lv = d.level, pre = d.pre;
-  const warnTxt = lv ? warnName[lv] + ' 발효 중' : pre ? warnName.pre : '특보 없음';
-  const warnTag = (lv||pre) ? '<span class="tag t-fix">확정 · 기상청 발표</span>' : '';
-  el.innerHTML =
-    '<div class="label">'+title+'</div>'+
-    '<div class="info">'+BASIS+' · 보강 이상</div>'+
-    '<div class="big" style="color:'+color(p)+'">'+p+'%</div>'+
-    '<div class="say">'+word(p)+'</div>'+
-    '<span class="tag t-est">추정 · 예보로 계산</span>'+
-    '<div class="bars">'+rows.map(([lab,key,c])=>
-      '<div class="bar"><b>'+lab+'</b><div class="track"><div class="fill" style="width:'+d.probs[key]+'%;background:'+c+'"></div></div><b style="text-align:right">'+d.probs[key]+'%</b></div>').join('')+'</div>'+
-    '<div style="border-top:1px solid #EEF0F3;padding-top:12px;display:flex;flex-direction:column;gap:6px">'+
-      '<div class="info">서울서남권 특보</div><div class="warn">'+esc(warnTxt)+'</div>'+warnTag+
-      (pre && d.preText ? '<div class="small">'+esc(d.preText)+'</div>' : '')+
-      extra+
-    '</div>';
+// 확률 구간별 강조색 하나 (c: 링·점·막대, t: 글자용 진한 색 — 흰 바탕 대비 4.5:1 이상)
+// 밝기 차이: 회색(옅음) → 회청색 → 앰버(가장 밝음) → 주황빨강
+function level(p){
+  if (p >= 70) return {c:'#FF453A', t:'#D2361F', word:'발령 가능성 높음'};
+  if (p >= 40) return {c:'#FF9F0A', t:'#A35A00', word:'발령될 수도 있음'};
+  if (p >= 15) return {c:'#7C93B5', t:'#4A6A95', word:'가능성 낮음'};
+  return {c:'#AEAEB2', t:'#6E6E73', word:'발령 가능성 거의 없음'};
+}
+
+function whenInfo(D){
+  const c = [];
+  if (D.snow && D.snow.level) c.push({t:'지금', why:'대설특보 발효 중 (눈 '+stName(D.snow.level)+' 이상)', g:'확정', k:'0'});
+  else if (D.snow && D.snow.callTime) c.push({t:ktxt(D.snow.callTime)+' 전후', why:'눈 시작 '+ktxt(D.snow.start)+' 예상 · 3시간 전 발령 관행 적용 · 눈 '+stName(D.snow.startStage), g:'추정', k:D.snow.callTime});
+  if (D.rain && D.rain.level) c.push({t:'지금', why:'호우특보 발효 중 (비 '+stName(D.rain.level)+' 이상)', g:'확정', k:'0'});
+  else if (D.rain && D.rain.start) c.push({t:ktxt(D.rain.start)+' 전후', why:'비가 호우주의보 기준에 닿는 시각 · 비 '+stName(D.rain.startStage), g:'추정', k:D.rain.start});
+  c.sort((a,b)=>a.k.localeCompare(b.k));
+  return c;
 }
 
 function timeline(el, title, slots, key, detailFn){
@@ -170,122 +246,105 @@ function timeline(el, title, slots, key, detailFn){
   slots.forEach(s => { (byDay[s.k.slice(0,8)] ||= {})[s.k.slice(8,10)] = s; });
   const days = Object.keys(byDay).sort().slice(0,3);
   const keys = key==='snow' ? [0,0.5,1,2,3] : [0,0.5,1,2];
-  let html = '<div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;align-items:center"><h2>'+title+'</h2><div class="legend">'+
+  let h = '<div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:center"><h3>'+title+'</h3><div class="legend">'+
     keys.map(k=>'<span style="background:'+ST[k][1]+';color:'+ST[k][2]+'">'+ST[k][0]+'</span>').join('')+'</div></div>';
-  html += '<div class="scroll"><div class="tl"><div class="row h"><span></span>'+HOURS.map(h=>'<span>'+h+'시</span>').join('')+'</div>';
+  h += '<div class="scroll"><div class="tl"><div class="row h"><span></span>'+HOURS.map(x=>'<span>'+x+'시</span>').join('')+'</div>';
   days.forEach(dk => {
     const d = kdate(dk);
-    html += '<div class="row"><div class="day"><b>'+(d.getMonth()+1)+'월 '+d.getDate()+'일</b><small>('+WD[d.getDay()]+')</small></div>';
-    HOURS.forEach(h => {
-      const s = byDay[dk][h];
-      if(!s){ html += '<button class="cell past" disabled>지남</button>'; return; }
-      let v = s[key]; if(key==='rain' && v===0 && s._rainBoost) v = 0.5;
-      const [lab,bg,fg] = ST[v] || ST[0];
-      html += '<button class="cell" data-k="'+s.k+'" style="background:'+bg+';color:'+fg+'">'+(v===0?'–':lab)+'</button>';
+    h += '<div class="row"><div class="day"><b>'+(d.getMonth()+1)+'/'+d.getDate()+'</b><small>('+WD[d.getDay()]+')</small></div>';
+    HOURS.forEach(x => {
+      const s = byDay[dk][x];
+      if(!s){ h += '<button class="cell past" disabled>지남</button>'; return; }
+      const v = s[key]; const [lab,bg,fg] = ST[v] || ST[0];
+      h += '<button class="cell" data-k="'+s.k+'" style="background:'+bg+';color:'+fg+'">'+(v===0?'–':lab)+'</button>';
     });
-    html += '</div>';
+    h += '</div>';
   });
-  html += '</div></div><div class="detail" id="'+key+'Detail">칸을 누르면 근거가 나옵니다.</div>';
-  el.innerHTML = html;
+  h += '</div></div><div class="detail" id="'+key+'Detail">칸을 누르면 근거가 나옵니다.</div>';
+  el.innerHTML = h;
   el.querySelectorAll('.cell[data-k]').forEach(b => b.addEventListener('click', () => {
     el.querySelectorAll('.cell.sel').forEach(x=>x.classList.remove('sel'));
     b.classList.add('sel');
-    const s = slots.find(x=>x.k===b.dataset.k);
-    $(key+'Detail').innerHTML = detailFn(s);
+    $(key+'Detail').innerHTML = detailFn(slots.find(x=>x.k===b.dataset.k));
   }));
 }
 
-function snowDetail(s, D){
-  const st = ST[s.snow][0];
-  return '<b>'+ktxt(s.k)+' ~ 3시간 · 눈 '+st+'</b><br>'+
-    '<span class="tag t-fc">예보 근거</span> 이 3시간 예상 적설 '+s.sno+'cm · 이어지는 눈 전체 '+(s.snoEvent||0)+'cm · 강수확률 '+s.pop+'%<br>'+
-    '<span class="tag t-fix">특보</span> '+(D.snow.level? (D.snow.level>=3?'대설경보':'대설주의보')+' 발효 중 → '+(D.snow.level>=3?'3단계':'2단계')+' 이상' : D.snow.pre?'대설 예비특보 (단계는 예보량으로 판단)':'서남권 특보 없음')+'<br>'+
-    '<span class="tag t-est">추정</span> 예보 적설은 서남권 격자 중 최댓값, 범위로 나온 값은 큰 쪽을 썼습니다.';
-}
-function rainDetail(s, D){
-  const st = ST[s.rain][0];
-  return '<b>'+ktxt(s.k)+' ~ 3시간 · 비 '+st+'</b><br>'+
-    '<span class="tag t-fc">예보 근거</span> 이 3시간 예상 강수 '+s.pcp+'mm · 3시간 누적 최대 '+(s.r3??'–')+'mm · 12시간 누적 최대 '+s.r12+'mm · 강수확률 '+s.pop+'%<br>'+
-    '<span class="tag t-fix">특보</span> '+(D.rain.level? (D.rain.level>=2?'호우경보':'호우주의보')+' 발효 중' : D.rain.pre?'호우 예비특보':'서남권 특보 없음')+'<br>'+
-    '<span class="tag t-est">추정</span> 예보 강수는 서남권 격자 중 최댓값, 범위로 나온 값은 큰 쪽을 썼습니다.';
-}
+const CLOCK = '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.3"/><path d="M8 4.6V8l2.3 1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
 async function load(){
   let D, M = {};
   try { D = await (await fetch('data.json?t='+Date.now())).json(); }
-  catch(e){ $('meta').textContent='자료를 불러오지 못했습니다.'; return; }
+  catch(e){ document.querySelector('.m-basis').textContent='자료를 불러오지 못했습니다.'; return; }
   try { M = await (await fetch('manual.json?t='+Date.now())).json(); } catch(e){}
-  setBasis(D);
-  $('meta').innerHTML = '마지막 갱신 '+esc(D.updated||'–')+(D.base?'<br>기상청 예보 발표 '+esc(ktxt(D.base.slice(0,10)))+' '+esc(D.base.slice(10,12))+'분':'')+(D.stale?'<br><b style="color:#7A1F12">이전 자료 표시 중</b>':'');
-  if(D.errors && D.errors.length) $('errors').innerHTML = '<div class="err"><b>자료 받기 문제</b><br>'+D.errors.map(esc).join('<br>')+'</div>';
-  $('seoulOrder').textContent = M.seoulOrder || '발령 없음';
-  $('raw').textContent = ((D.warn&&D.warn.t6)||'(발효 중인 특보 원문 없음)') + '\n\n[예비특보]\n' + ((D.warn&&D.warn.t7)||'없음');
+  if (D.errors && D.errors.length) $('errors').innerHTML = '<div class="err"><b>자료 받기 문제</b>'+D.errors.map(esc).join('<br>')+'</div>';
 
-  const call = D.snow && D.snow.callTime
-    ? '<div class="info" style="margin-top:6px">눈 시작 예상 '+ktxt(D.snow.start)+' → <b>예상 소집 '+ktxt(D.snow.callTime)+' 전후</b></div><span class="tag t-est">추정 · 강설 3시간 전 발령 관행</span>' : '';
-  hero($('snowHero'), '눈(제설) 비상근무 발령 확률', D.snow,
-    [['보강 이상','boost','#7FA7D6'],['1단계 이상','s1','#E0A63E'],['2단계 이상','s2','#E8833A'],['3단계 이상','s3','#A63A1F']],
-    {2:'대설주의보',3:'대설경보',pre:'대설 예비특보'}, call);
-  const rmax = D.rain ? '<div class="info" style="margin-top:6px">24시간 안 최대 예상: 3시간 '+D.rain.max3+'mm · 12시간 '+D.rain.max12+'mm</div>' : '';
-  hero($('rainHero'), '비(풍수해) 비상근무 발령 확률', D.rain,
-    [['보강 이상','boost','#7FA7D6'],['1단계 이상','s1','#E0A63E'],['2단계 이상','s2','#E8833A']],
-    {1:'호우주의보',2:'호우경보',pre:'호우 예비특보'}, rmax);
+  // 기준 시각
+  let basis = '';
+  const m = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):\d{2}/.exec(D.updated || '');
+  if (m) { const st = new Date(+m[1], +m[2]-1, +m[3], +m[4]); basis = '<b>'+fmt(st)+' 기준</b> · '+fmt(new Date(st.getTime()+864e5))+'까지 24시간'; }
+  $('basis').innerHTML = basis || '기준 시각 정보 없음';
 
-  // 금천구 종합 확률: 눈·비 중 하나라도 발령될 확률 = 1 - (눈 안 남)×(비 안 남)
-  const comb = k => {
-    const a = D.snow ? (D.snow.probs[k] ?? 0) / 100 : 0;
-    const b = D.rain ? (D.rain.probs[k] ?? 0) / 100 : 0;
-    return Math.round((1 - (1 - a) * (1 - b)) * 100);
-  };
-  const stName = v => (ST[v] || ST[0])[0];
-  function timeBox(){
-    const items = [];
-    if (D.snow && D.snow.level) items.push(['지금', '대설특보 발효 중 → 눈 ' + stName(D.snow.level) + ' 이상', 't-fix', '확정']);
-    else if (D.snow && D.snow.callTime) items.push([ktxt(D.snow.callTime) + ' 전후', '눈 시작 ' + ktxt(D.snow.start) + ' 예상, 3시간 전 발령 관행 적용 (예상 ' + stName(D.snow.startStage) + ')', 't-est', '추정']);
-    if (D.rain && D.rain.level) items.push(['지금', '호우특보 발효 중 → 비 ' + stName(D.rain.level) + ' 이상', 't-fix', '확정']);
-    else if (D.rain && D.rain.start) items.push([ktxt(D.rain.start) + ' 전후', '비가 호우주의보 기준(3시간 60mm·12시간 110mm)에 처음 닿는 시각 (예상 ' + stName(D.rain.startStage) + ')', 't-est', '추정']);
-    let h = '<div style="margin-top:8px;background:#F7F8FA;border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;gap:8px">' +
-            '<div class="info" style="font-weight:700">발령되면 언제부터?</div>';
-    if (!items.length) h += '<div style="font-size:18px;font-weight:900">앞으로 48시간 안에 예상 없음</div>';
-    items.forEach(([t, why, cls, g]) => {
-      h += '<div style="display:flex;flex-direction:column;gap:2px"><div style="font-size:22px;font-weight:900">' + esc(t) + '</div>' +
-           '<div class="small">' + esc(why) + ' <span class="tag ' + cls + '" style="margin-left:4px">' + g + '</span></div></div>';
-    });
-    return h + '</div>';
-  }
-  if (D.snow || D.rain) {
-    const P = comb('boost');
-    const sb = D.snow ? D.snow.probs.boost : 0, rb = D.rain ? D.rain.probs.boost : 0;
-    const cause = (sb === 0 && rb === 0) ? '눈·비 모두 낮음' : sb >= rb ? '주 원인: 눈 (' + sb + '%)' : '주 원인: 비 (' + rb + '%)';
-    const rows = [['보강 이상', comb('boost'), '#7FA7D6'], ['1단계 이상', comb('s1'), '#E0A63E'], ['2단계 이상', comb('s2'), '#E8833A']];
-    $('gcHero').innerHTML =
-      '<div style="display:flex;flex-wrap:wrap;gap:28px;align-items:center">' +
-      '<div style="flex:1 1 300px;display:flex;flex-direction:column;gap:8px">' +
-        '<div class="label" style="font-size:17px;font-weight:900">금천구 비상근무 발령 확률</div>' +
-        '<div class="info" style="font-size:15px">' + BASIS + ' · 눈 또는 비로 보강 이상</div>' +
-        (D.base ? '<div class="small">기상청 ' + esc(ktxt(D.base.slice(0,10))) + ' 발표 예보 사용</div>' : '') +
-        '<div class="big" style="font-size:104px;color:' + color(P) + '">' + P + '%</div>' +
-        '<div class="say" style="font-size:20px">' + word(P) + '</div>' +
-        '<div class="info"><b>' + esc(cause) + '</b></div>' +
-        timeBox() +
-        '<span class="tag t-est">추정 · 금천구는 서울서남권 기준을 따른다는 전제</span>' +
-      '</div>' +
-      '<div style="flex:1 1 360px;display:flex;flex-direction:column;gap:10px">' +
-        '<div class="info" style="font-weight:700">단계별 (눈·비 합산)</div>' +
-        rows.map(([l, v, c]) => '<div class="bar"><b>' + l + '</b><div class="track"><div class="fill" style="width:' + v + '%;background:' + c + '"></div></div><b style="text-align:right">' + v + '%</b></div>').join('') +
-        '<div class="small" style="border-top:1px solid #EEF0F3;padding-top:10px">합산 방법: 눈과 비 중 하나라도 발령될 확률 = 100% − (눈 안 날 확률 × 비 안 날 확률). 아래 눈·비 칸의 확률로 계산합니다.</div>' +
-      '</div></div>';
+  const pr = (o,k) => o ? (o.probs[k] ?? 0) : 0;
+  const comb = k => Math.round((1 - (1 - pr(D.snow,k)/100) * (1 - pr(D.rain,k)/100)) * 100);
+  const main = $('main');
+  if (!D.snow && !D.rain) {
+    main.className = 'hero loading';
+    main.textContent = '아직 자료가 없습니다.';
   } else {
-    $('gcHero').innerHTML = '<div class="label" style="font-size:17px;font-weight:900">금천구 비상근무 발령 확률</div><div class="info">아직 자료가 없습니다.</div>';
+    const P = comb('boost'), L = level(P);
+    const sb = pr(D.snow,'boost'), rb = pr(D.rain,'boost');
+    const cause = (sb===0 && rb===0) ? '' : (sb >= rb ? '눈' : '비');
+    const W = whenInfo(D);
+    document.documentElement.style.setProperty('--accent', L.c);
+    document.documentElement.style.setProperty('--accentText', L.t);
+    const R = 92, C = 2*Math.PI*R;
+    main.className = 'hero';
+    main.innerHTML =
+      '<div class="ring" role="img" aria-label="금천구 발령 확률 '+P+'퍼센트">' +
+        '<svg viewBox="0 0 200 200"><circle class="trk" cx="100" cy="100" r="'+R+'" fill="none" stroke-width="7"/>' +
+        '<circle class="bar" id="ringBar" cx="100" cy="100" r="'+R+'" fill="none" stroke-width="7" stroke-linecap="round" stroke-dasharray="'+C.toFixed(1)+'" stroke-dashoffset="'+C.toFixed(1)+'"/></svg>' +
+        '<div class="in"><div class="pct num">'+P+'<small>%</small></div><div class="cap">발령 확률 · 보강 이상</div></div>' +
+      '</div>' +
+      '<div class="side">' +
+        '<div class="verdict"><span class="dot"></span>'+L.word+'</div>' +
+        (cause ? '<div class="cause">주 원인 <b>'+cause+'</b></div>' : '') +
+        '<div class="when"><div class="when-k">'+CLOCK+'발령되면 언제부터?</div>' +
+          (W.length ? W.map(w =>
+              '<div class="when-i"><div class="when-v num">'+esc(w.t)+'</div><div class="when-w">'+esc(w.why)+
+              '<span class="badge'+(w.g==='확정'?' fix':'')+'">'+w.g+'</span></div></div>').join('')
+            : '<div class="when-i"><div class="when-v">48시간 안에 예상 없음</div></div>') +
+        '</div>' +
+        '<div class="seg">' + [['보강 이상','boost'],['1단계 이상','s1'],['2단계 이상','s2']].map(([l,k]) => {
+            const v = comb(k);
+            return '<div><div class="k">'+l+'</div><div class="v num">'+v+'<small>%</small></div><div class="meter"><i style="width:'+v+'%;background:'+level(v).c+'"></i></div></div>';
+          }).join('') + '</div>' +
+        '<div class="est">추정값 · 금천구는 서울서남권 특보를 따른다고 전제 · 실제 발령 기록으로 보정 전</div>' +
+      '</div>';
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      const bar = $('ringBar'); if (bar) bar.style.strokeDashoffset = (C * (1 - P/100)).toFixed(1);
+    }));
   }
+
+  // 세부 정보
+  const wtxt = (o, names) => !o ? '–' : o.level ? names[o.level]+' 발효' : o.pre ? names.pre : '없음';
+  const dot = p => '<i style="background:'+level(p).c+'"></i>';
+  $('mini').innerHTML =
+    '<div class="li"><span>눈 발령 확률</span><b class="num">'+dot(pr(D.snow,'boost'))+pr(D.snow,'boost')+'%</b></div>' +
+    '<div class="li"><span>비 발령 확률</span><b class="num">'+dot(pr(D.rain,'boost'))+pr(D.rain,'boost')+'%</b></div>' +
+    '<div class="li"><span>서남권 대설특보</span><b>'+esc(wtxt(D.snow,{2:'대설주의보',3:'대설경보',pre:'예비특보'}))+'</b></div>' +
+    '<div class="li"><span>서남권 호우특보</span><b>'+esc(wtxt(D.rain,{1:'호우주의보',2:'호우경보',pre:'예비특보'}))+'</b></div>' +
+    '<div class="li"><span>서울시 전체 발령</span><b>'+esc(M.seoulOrder || '발령 없음')+'</b></div>' +
+    '<div class="li"><span>마지막 갱신</span><b class="num">'+esc(D.updated || '–')+'</b></div>';
+
+  $('raw').textContent = ((D.warn&&D.warn.t6)||'(없음)') + (D.warn&&D.warn.t7 ? '\n\n[예비특보]\n'+D.warn.t7 : '');
 
   const slots = D.slots || [];
-  // 특보 발효 중이면 지금 칸부터 최소 그 단계로 표시
-  if(D.snow && D.snow.level && slots[0]) slots[0].snow = Math.max(slots[0].snow, D.snow.level);
-  if(D.rain && D.rain.level && slots[0]) slots[0].rain = Math.max(slots[0].rain, D.rain.level);
-  if(D.rain && D.rain.pre && !D.rain.level && slots[0]) slots[0]._rainBoost = true;
-  timeline($('snowTL'), '눈 · 3일 예상 단계 (3시간 단위)', slots, 'snow', s=>snowDetail(s,D));
-  timeline($('rainTL'), '비 · 3일 예상 단계 (3시간 단위)', slots, 'rain', s=>rainDetail(s,D));
+  if (D.snow && D.snow.level && slots[0]) slots[0].snow = Math.max(slots[0].snow, D.snow.level);
+  if (D.rain && D.rain.level && slots[0]) slots[0].rain = Math.max(slots[0].rain, D.rain.level);
+  timeline($('snowTL'), '눈 · 3일 시간표', slots, 'snow', s =>
+    '<b>'+ktxt(s.k)+'부터 3시간 · 눈 '+stName(s.snow)+'</b><br><span class="tag t-fc">예보</span> 이 3시간 적설 '+s.sno+'cm · 이어지는 눈 전체 '+(s.snoEvent||0)+'cm · 강수확률 '+s.pop+'%');
+  timeline($('rainTL'), '비 · 3일 시간표', slots, 'rain', s =>
+    '<b>'+ktxt(s.k)+'부터 3시간 · 비 '+stName(s.rain)+'</b><br><span class="tag t-fc">예보</span> 이 3시간 강수 '+s.pcp+'mm · 3시간 누적 최대 '+(s.r3??'–')+'mm · 12시간 누적 최대 '+s.r12+'mm · 강수확률 '+s.pop+'%');
 }
 load();
 </script>
