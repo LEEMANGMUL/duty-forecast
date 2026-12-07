@@ -1,1 +1,12 @@
-{"updated": "아직 첫 갱신 전", "errors": ["아직 자동 갱신이 한 번도 돌지 않았습니다. 인증키(KMA_KEY)를 등록하고 Actions에서 한 번 실행해 주세요."]}
+{
+ "updated": "2026-12-07 18:02",
+ "errors": [
+  "예보 받기 실패: HTTP Error 403: Forbidden",
+  "특보 받기 실패: HTTP Error 403: Forbidden"
+ ],
+ "warn": {
+  "tmFc": "",
+  "t6": "",
+  "t7": ""
+ }
+}
