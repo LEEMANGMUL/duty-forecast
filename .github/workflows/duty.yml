@@ -1,0 +1,27 @@
+name: 서남권 비상근무 예보 갱신
+on:
+  schedule:
+    - cron: "17 * * * *"   # 매시 17분 (UTC 기준, 한국시간도 매시 17분)
+  workflow_dispatch: {}
+permissions:
+  contents: write
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: 예보·특보 받아서 계산
+        env:
+          KMA_KEY: ${{ secrets.KMA_KEY }}
+        run: python fetch.py
+      - name: 결과 저장
+        run: |
+          git config user.name "duty-bot"
+          git config user.email "duty-bot@users.noreply.github.com"
+          git add data.json
+          git diff --cached --quiet || git commit -m "비상근무 예보 갱신"
+          git pull --rebase
+          git push
