@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#F5F5F7">
-<title>금천구 비상근무 발령 확률</title>
+<title>금천구 비상근무 발령 예측기</title>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable.min.css">
 <style>
@@ -148,18 +148,40 @@ pre{white-space:pre-wrap;background:var(--bg);padding:12px;border-radius:10px;fo
   .more-in{padding:0 16px 18px}
 }
 @media (prefers-reduced-motion:reduce){.ring .bar{transition:none}}
+.caution{margin:4px 0 16px;display:flex;gap:12px;align-items:flex-start;background:#FFF4E0;border:1px solid #FFD8A1;border-radius:16px;padding:14px 18px;color:#5C3600}
+.caution b{display:block;font-size:17px;font-weight:800;color:#7A4600;letter-spacing:-.2px}
+.caution .sub{display:block;font-size:14px;color:#D70015;font-weight:700;margin-top:2px}
+.caution svg{flex:none;margin-top:1px}
+.caution .short{display:none}
+.caution b span{display:inline}
+@media (max-width:600px){
+ .caution{padding:9px 12px;gap:8px;border-radius:12px;align-items:center;margin:2px 0 12px}
+ .caution svg{width:16px;height:16px;margin:0}
+ .caution b{font-size:14px;font-weight:800}
+ .caution .long{display:none}
+ .caution .sub{font-size:12.5px;margin-top:1px;line-height:1.4}
+ .caution{align-items:flex-start}
+ .caution svg{margin-top:2px}
+ .caution .short{display:inline}
+}
+.caution .red{font-style:normal;color:#D70015;font-weight:900}
 </style>
 </head>
 <body>
 <header class="nav"><div class="nav-in">
-  <div class="nav-t">금천구 비상근무</div>
+  <div class="nav-t">금천구 비상근무 발령 예측기</div>
   <div class="nav-s">예보 기반 추정 · 공식 발령 아님</div>
 </div></header>
 
 <main class="wrap">
   <div class="head">
-    <h1 class="h1">금천구 비상근무 발령 확률</h1>
+    <h1 class="h1">금천구 비상근무 발령 예측기</h1>
     <div class="basis m-basis" id="basis">불러오는 중…</div>
+  </div>
+
+  <div class="caution" role="note">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#A35A00" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+    <div><b><em class="red">너무 믿지는 마세요.</em> <span class="long">예보로 계산한 추정값입니다.</span><span class="short">추정값입니다.</span></b><span class="sub">실제 발령은 구 재난안전대책본부 문자로 꼭 확인하세요.</span></div>
   </div>
 
   <div id="errors"></div>
