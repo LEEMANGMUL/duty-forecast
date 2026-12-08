@@ -35,6 +35,21 @@ b,strong{font-weight:650}
 .nav-in{max-width:1024px;margin:0 auto;height:48px;padding:0 22px;display:flex;align-items:center;justify-content:space-between;gap:12px}
 .nav-t{font-size:15px;font-weight:650;letter-spacing:-.02em}
 .nav-s{font-size:12px;color:var(--ink2)}
+.nav-r{display:flex;align-items:center;gap:14px;flex-shrink:0}
+.inst{display:inline-flex;align-items:center;gap:5px;border:0;border-radius:99px;background:#0071e3;color:#fff;font:inherit;font-size:13px;font-weight:600;padding:6px 13px 6px 10px;cursor:pointer;letter-spacing:-.01em}
+.inst svg{width:15px;height:15px;fill:none;stroke:#fff;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.inst:active{opacity:.75}
+.sheet-bg{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:50;display:flex;align-items:flex-end;justify-content:center}
+.sheet{background:#fff;width:100%;max-width:440px;border-radius:22px 22px 0 0;padding:22px 22px calc(22px + env(safe-area-inset-bottom));box-shadow:0 -10px 40px rgba(0,0,0,.15)}
+@media (min-width:600px){.sheet-bg{align-items:center}.sheet{border-radius:22px}}
+.sheet h4{margin:0 0 4px;font-size:19px;letter-spacing:-.02em}
+.sheet .sub{font-size:13px;color:var(--ink2);margin-bottom:16px}
+.sheet ol{margin:0;padding:0;list-style:none;counter-reset:n}
+.sheet li{counter-increment:n;display:flex;gap:12px;align-items:center;padding:11px 0;border-top:1px solid #eee;font-size:15px;line-height:1.45;word-break:keep-all}
+.sheet li::before{content:counter(n);flex:0 0 26px;height:26px;border-radius:50%;background:#f2f2f7;color:#1d1d1f;font-weight:700;font-size:13px;display:flex;align-items:center;justify-content:center}
+.sheet li svg{width:18px;height:18px;vertical-align:-3px;fill:none;stroke:#0071e3;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.sheet .ok{margin-top:14px;width:100%;border:0;border-radius:14px;background:#f2f2f7;font:inherit;font-weight:600;font-size:15px;padding:13px;cursor:pointer}
+
 
 .wrap{max-width:1024px;margin:0 auto;padding:36px 22px 64px}
 
@@ -209,7 +224,8 @@ pre{white-space:pre-wrap;background:var(--bg);padding:12px;border-radius:10px;fo
 <body>
 <header class="nav"><div class="nav-in">
   <div class="nav-t">제설 수방 예측기</div>
-  <div class="nav-s">예보 기반 추정 · 공식 발령 아님</div>
+  <div class="nav-r"><span class="nav-s">예보 기반 추정 · 공식 발령 아님</span>
+  <button class="inst" id="instBtn" hidden><svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 19h14"/></svg><span>바로가기 추가</span></button></div>
 </div></header>
 
 <main class="wrap">
@@ -511,6 +527,45 @@ async function load(){
     '<b>'+ktxt(s.k)+'부터 3시간 · 비 '+stName(s.rain)+'</b><br><span class="tag t-fc">예보</span> 이 3시간 강수 '+s.pcp+'mm · 3시간 누적 최대 '+(s.r3??'–')+'mm · 12시간 누적 최대 '+s.r12+'mm · 강수확률 '+s.pop+'%');
 }
 load();
+
+// ---- 바로가기 추가 버튼
+(function(){
+  const btn = document.getElementById('instBtn');
+  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  if (standalone || !btn) return;               // 이미 앱으로 열었으면 버튼 숨김
+  const ua = navigator.userAgent;
+  const ios = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const inApp = /KAKAOTALK|NAVER|Instagram|FBAN|FBAV|Line\//i.test(ua);
+  const safari = ios && /Safari/.test(ua) && !/CriOS|FxiOS|EdgiOS/.test(ua);
+  let ev = null;
+  window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); ev = e; });
+  window.addEventListener('appinstalled', () => { btn.hidden = true; });
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
+  const SHARE = '<svg viewBox="0 0 24 24"><path d="M12 3v12M8 7l4-4 4 4M6 11H5v10h14V11h-1"/></svg>';
+  const PLUS = '<svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8v8M8 12h8"/></svg>';
+  const DOTS = '<b>⋮</b>';
+  function sheet(title, sub, steps){
+    const bg = document.createElement('div'); bg.className = 'sheet-bg';
+    bg.innerHTML = '<div class="sheet" role="dialog" aria-label="'+title+'"><h4>'+title+'</h4><div class="sub">'+sub+'</div><ol>'+
+      steps.map(x=>'<li><span>'+x+'</span></li>').join('')+'</ol><button class="ok">알겠어요</button></div>';
+    bg.addEventListener('click', e => { if (e.target === bg || e.target.classList.contains('ok')) bg.remove(); });
+    document.body.appendChild(bg);
+  }
+  btn.hidden = false;
+  btn.addEventListener('click', async () => {
+    if (ev) { ev.prompt(); const r = await ev.userChoice; if (r.outcome === 'accepted') btn.hidden = true; ev = null; return; }
+    if (ios && inApp) return sheet('사파리에서 열어 주세요', '카카오톡 같은 앱 안에서는 바로가기를 만들 수 없어요.',
+      ['오른쪽 아래(또는 위) <b>⋯</b> 버튼을 눌러요', '<b>Safari로 열기</b>를 눌러요', '열린 화면에서 이 버튼을 다시 눌러요']);
+    if (ios && !safari) return sheet('사파리에서 열어 주세요', '아이폰은 사파리에서만 홈 화면에 추가돼요.',
+      ['이 주소를 복사해요', '<b>Safari</b>에 붙여 넣어 열어요', '이 버튼을 다시 눌러요']);
+    if (ios) return sheet('홈 화면에 추가하기', '아이폰은 버튼 한 번으로는 안 돼요. 3번만 누르면 앱처럼 열려요.',
+      ['아래쪽 가운데 '+SHARE+' <b>공유</b> 버튼을 눌러요', '목록을 올려서 '+PLUS+' <b>홈 화면에 추가</b>를 눌러요', '오른쪽 위 <b>추가</b>를 눌러요']);
+    if (/Android/.test(ua)) return sheet('홈 화면에 추가하기', '크롬이나 삼성 인터넷에서 열어 주세요.',
+      ['오른쪽 위 '+DOTS+' (삼성 인터넷은 아래 ≡) 메뉴를 눌러요', '<b>홈 화면에 추가</b>를 눌러요', '<b>추가</b>를 눌러요']);
+    return sheet('바탕화면에 추가하기', '크롬이나 엣지에서 열면 버튼 한 번으로 돼요.',
+      ['크롬·엣지 주소창 오른쪽의 <b>설치</b> 아이콘을 눌러요', '없으면 '+DOTS+' 메뉴 → <b>앱으로 설치</b>(엣지: 앱 → 이 사이트를 앱으로 설치)', '<b>설치</b>를 누르면 바탕화면과 시작 메뉴에 생겨요']);
+  });
+})();
 </script>
 </body>
 </html>
