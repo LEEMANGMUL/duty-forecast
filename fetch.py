@@ -497,6 +497,33 @@ def analyse(hours, wr):
     return snow, rain, slots
 
 
+HIST = os.path.join(HERE, "history.csv")
+HIST_HEAD = ("기록시각,자료시각,금천구_보강이상,금천구_1단계이상,금천구_2단계이상,"
+             "눈_보강이상,눈_1단계,눈_2단계,비_보강이상,비_1단계,비_2단계,"
+             "대설특보,대설예비,호우특보,호우예비,눈시작예상,비시작예상,오류\n")
+
+
+def append_history(out):
+    """정확도 확인용: 계산할 때마다 한 줄씩 기록 (나중에 실제 발령과 비교)."""
+    try:
+        sn, rn = out.get("snow") or {}, out.get("rain") or {}
+        ps, pr_ = sn.get("probs", {}), rn.get("probs", {})
+        comb = lambda k: round(100 - (100 - ps.get(k, 0)) * (100 - pr_.get(k, 0)) / 100)
+        row = [datetime.now(KST).strftime("%Y-%m-%d %H:%M"), out.get("updated", ""),
+               comb("boost"), comb("s1"), comb("s2"),
+               ps.get("boost", ""), ps.get("s1", ""), ps.get("s2", ""),
+               pr_.get("boost", ""), pr_.get("s1", ""), pr_.get("s2", ""),
+               sn.get("level", ""), int(bool(sn.get("pre"))), rn.get("level", ""), int(bool(rn.get("pre"))),
+               sn.get("start", ""), rn.get("start", ""), "Y" if out.get("errors") else ""]
+        new = not os.path.exists(HIST)
+        with open(HIST, "a", encoding="utf-8") as f:
+            if new:
+                f.write(HIST_HEAD)
+            f.write(",".join(str(x) for x in row) + "\n")
+    except Exception as e:
+        print("기록 실패:", e)
+
+
 def main():
     old = {}
     if os.path.exists(OUT):
@@ -563,6 +590,7 @@ def main():
         out["checked"] = out["updated"]                  # 마지막으로 시도한 시각
         out["updated"] = old.get("updated", out["updated"])  # 화면의 '기준 시각'은 실제 자료 시각 유지
     json.dump(out, open(OUT, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    append_history(out)
     print(json.dumps({"updated": out["updated"], "errors": out["errors"]}, ensure_ascii=False))
 
 
