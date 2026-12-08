@@ -1,6 +1,6 @@
 {
- "name": "금천구 비상근무 발령 예측기",
- "short_name": "비상근무",
+ "name": "제설 수방 예측기",
+ "short_name": "제설 수방",
  "start_url": "./",
  "scope": "./",
  "display": "standalone",

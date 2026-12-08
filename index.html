@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#F5F5F7">
-<title>금천구 비상근무 발령 예측기</title>
+<title>제설 수방 예측기</title>
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="비상근무">
+<meta name="apple-mobile-web-app-title" content="제설 수방">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#F5F5F7">
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
@@ -66,6 +66,8 @@ b,strong{font-weight:650}
 .verdict{display:flex;align-items:center;gap:12px;font-size:clamp(26px,3.2vw,36px);font-weight:750;letter-spacing:-.035em;line-height:1.15}
 .dot{width:12px;height:12px;border-radius:50%;background:var(--accent);flex:none}
 .cause{font-size:15px;color:var(--ink2);margin-top:-10px}
+.quip{font-size:16px;line-height:1.5;color:var(--ink2);margin-top:-8px;font-weight:500;word-break:keep-all}
+.quip.hot{font-size:18px;font-weight:700;color:var(--accentText)}
 .cause b{color:var(--ink);font-weight:600}
 
 /* 발령 예상 시각 위젯 */
@@ -80,7 +82,17 @@ b,strong{font-weight:650}
 .badge.fix{background:var(--ink);border-color:var(--ink);color:#fff}
 
 /* 단계별 세그먼트 */
-.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.boostrow{display:flex;align-items:center;gap:14px;border:1px dashed var(--track);border-radius:14px;padding:11px 14px}
+.boostrow > div:first-child{flex:1;min-width:0}
+.boostrow .k{font-size:12px;color:var(--ink2);font-weight:500;margin-bottom:7px}
+.boostrow .k span{color:var(--ink3,#86868b);font-weight:400;margin-left:4px}
+.boostrow .meter i{background:#8e8e93}
+.boostrow .v{font-size:18px;font-weight:650;color:var(--ink2)}
+.boostrow .v small{font-size:.68em;margin-left:1px}
+.ring .sub{margin-top:1.6cqw;font-size:clamp(11px,3.6cqw,13px);color:var(--ink2);background:var(--bg);border-radius:99px;padding:.35em .9em}
+.ring .sub b{color:var(--ink);font-weight:650}
+.seg > div.on{box-shadow:inset 0 0 0 1.5px var(--accent)}
+.seg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .seg > div{background:var(--bg);border-radius:14px;padding:12px 14px 13px}
 .seg .k{font-size:12px;color:var(--ink2);font-weight:500}
 .seg .v{font-size:22px;font-weight:700;letter-spacing:-.03em;margin:1px 0 8px}
@@ -159,6 +171,10 @@ pre{white-space:pre-wrap;background:var(--bg);padding:12px;border-radius:10px;fo
   .when-w{font-size:12.5px}
   .verdict{justify-content:center;font-size:27px;margin-top:2px}
   .cause{text-align:center}
+  .quip{text-align:center;padding:0 6px}
+  .nav-s{display:none}
+  .nav-t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .h1{word-break:keep-all}
   .side{gap:16px}
   .seg > div{padding:10px 11px 12px}
   .seg .v{font-size:20px}
@@ -191,13 +207,13 @@ pre{white-space:pre-wrap;background:var(--bg);padding:12px;border-radius:10px;fo
 </head>
 <body>
 <header class="nav"><div class="nav-in">
-  <div class="nav-t">금천구 비상근무 발령 예측기</div>
+  <div class="nav-t">제설 수방 예측기</div>
   <div class="nav-s">예보 기반 추정 · 공식 발령 아님</div>
 </div></header>
 
 <main class="wrap">
   <div class="head">
-    <h1 class="h1">금천구 비상근무 발령 예측기</h1>
+    <h1 class="h1">제설 수방 예측기</h1>
     <div class="basis m-basis" id="basis">불러오는 중…</div>
   </div>
 
@@ -250,7 +266,7 @@ pre{white-space:pre-wrap;background:var(--bg);padding:12px;border-radius:10px;fo
           예보량이 <b>공식 기준 이상</b>이면 그 단계 확률 = 기상청 강수확률.<br>
           <b>살짝 보수적으로</b>: 기준의 70% 이상이면 강수확률의 절반, 그 아래는 0%.<br>
           예비특보: 보강(예비보강) 95%, 위 단계 +20%p(최대 95%). 특보 발효 중이면 그 단계 100%.<br>
-          금천구 확률 = 100% − (눈으로 발령 안 될 확률 × 비로 발령 안 될 확률).<br>
+          큰 숫자는 <b>1단계 이상</b> 발령 확률입니다 = 100% − (눈으로 1단계 안 될 확률 × 비로 1단계 안 될 확률). 보강근무(담당부서만 근무)는 아래에 따로 표시합니다.<br>
           '기준의 70%·절반·+20%p'는 공식 기준이 아닌 임시 여유값이며, 실제 발령 기록으로 아직 보정하지 않았습니다.
         </div>
         <details class="raw"><summary class="small">기상청 특보 원문</summary><pre id="raw">–</pre></details>
@@ -276,6 +292,35 @@ const stName = v => (ST[v] || ST[0])[0];
 
 // 확률 구간별 강조색 하나 (c: 링·점·막대, t: 글자용 진한 색 — 흰 바탕 대비 4.5:1 이상)
 // 밝기 차이: 회색(옅음) → 회청색 → 앰버(가장 밝음) → 주황빨강
+// 확률 높을 때 깐죽거리는 한마디 (날짜마다 바뀌고, 하루 동안은 같은 문장)
+const QUIPS = {
+  snowHi: ['제설 장갑 어디 뒀는지 기억나세요? 곧 찾으셔야 해요.',
+           '오늘 저녁 약속이요? 아이고, 눈이 먼저 잡았네요.',
+           '따뜻한 이불은 오늘만 양보하시죠. 눈이 기다립니다.',
+           '퇴근 후 치킨 시키지 마세요. 식기 전에 부를지도 몰라요.'],
+  rainHi: ['우산 말고 장화 챙기세요. 오늘은 그런 날이에요.',
+           '퇴근하고 침대랑 눈 마주치지 마세요. 정 들면 곤란해요.',
+           '빗소리 들으며 자려던 계획, 현장에서 듣게 되실지도요.',
+           '오늘 밤 일정 비워 두세요. 비가 먼저 예약했어요.'],
+  mid:    ['애매하죠? 그래서 더 신경 쓰이죠. 휴대폰 충전은 해 두세요.',
+           '반반이에요. 저녁은 일찍, 술은 내일로 미루시죠.',
+           '확답은 못 드려요. 대신 양말은 두툼한 걸로 추천해요.'],
+  low:    ['아마 괜찮을 거예요. 아마요.', '크게 걱정은 안 하셔도 돼요. 크게는요.'],
+  boost:  ['보강근무 가능성이 있어요. 보강은 담당부서만 근무해요.',
+           '담당부서 보강근무 수준으로 보여요. 1단계 가능성은 낮아요.'],
+  none:   ['오늘은 편히 주무셔도 돼요.', '오늘 밤은 이불이 이겼습니다.']
+};
+function quip(p1, pb, cause){
+  // 놀리는 기준은 1단계 이상 확률 (보강은 담당부서만 근무하므로 놀리지 않음)
+  let key;
+  if (p1 >= 70) key = (cause === '비' ? 'rainHi' : 'snowHi');
+  else if (p1 >= 40) key = 'mid';
+  else if (pb >= 40) key = 'boost';
+  else if (pb >= 15) key = 'low';
+  else key = 'none';
+  const list = QUIPS[key], d = new Date();
+  return {text: list[(d.getFullYear()*372 + d.getMonth()*31 + d.getDate()) % list.length], hot: p1 >= 40};
+}
 function level(p){
   if (p >= 70) return {c:'#FF453A', t:'#D2361F', word:'발령 가능성 높음'};
   if (p >= 40) return {c:'#FF9F0A', t:'#A35A00', word:'발령될 수도 있음'};
@@ -357,22 +402,24 @@ async function load(){
     main.className = 'hero loading';
     main.textContent = '아직 자료가 없습니다.';
   } else {
-    const P = comb('boost'), L = level(P);
+    const P = comb('s1'), PB = comb('boost'), L = level(P);
+    const s1s = pr(D.snow,'s1'), s1r = pr(D.rain,'s1');
     const sb = pr(D.snow,'boost'), rb = pr(D.rain,'boost');
-    const cause = (sb===0 && rb===0) ? '' : (sb >= rb ? '눈' : '비');
+    const cause = (s1s||s1r) ? (s1s >= s1r ? '눈' : '비') : ((sb===0 && rb===0) ? '' : (sb >= rb ? '눈' : '비'));
     const W = whenInfo(D);
     document.documentElement.style.setProperty('--accent', L.c);
     document.documentElement.style.setProperty('--accentText', L.t);
     const R = 92, C = 2*Math.PI*R;
     main.className = 'hero';
     main.innerHTML =
-      '<div class="ring" role="img" aria-label="금천구 발령 확률 '+P+'퍼센트">' +
+      '<div class="ring" role="img" aria-label="금천구 1단계 이상 발령 확률 '+P+'퍼센트">' +
         '<svg viewBox="0 0 200 200"><circle class="trk" cx="100" cy="100" r="'+R+'" fill="none" stroke-width="7"/>' +
         '<circle class="bar" id="ringBar" cx="100" cy="100" r="'+R+'" fill="none" stroke-width="7" stroke-linecap="round" stroke-dasharray="'+C.toFixed(1)+'" stroke-dashoffset="'+C.toFixed(1)+'"/></svg>' +
-        '<div class="in"><div class="pct num">'+P+'<small>%</small></div><div class="cap">발령 확률 · 보강 이상</div></div>' +
+        '<div class="in"><div class="pct num">'+P+'<small>%</small></div><div class="cap">발령 확률 · 1단계 이상</div></div>' +
       '</div>' +
       '<div class="side">' +
         '<div class="verdict"><span class="dot"></span>'+L.word+'</div>' +
+        (function(){ const q = quip(P, PB, cause); return '<div class="quip'+(q.hot?' hot':'')+'">'+esc(q.text)+'</div>'; })() +
         (cause ? '<div class="cause">주 원인 <b>'+cause+'</b></div>' : '') +
         '<div class="when"><div class="when-k">'+CLOCK+'발령되면 언제부터?</div>' +
           (W.length ? W.map(w =>
@@ -380,10 +427,12 @@ async function load(){
               '<span class="badge'+(w.g==='확정'?' fix':'')+'">'+w.g+'</span></div></div>').join('')
             : '<div class="when-i"><div class="when-v">48시간 안에 예상 없음</div></div>') +
         '</div>' +
-        '<div class="seg">' + [['보강 이상','boost'],['1단계 이상','s1'],['2단계 이상','s2']].map(([l,k]) => {
+        '<div class="seg">' + [['1단계 이상','s1'],['2단계 이상','s2']].map(([l,k]) => {
             const v = comb(k);
-            return '<div><div class="k">'+l+'</div><div class="v num">'+v+'<small>%</small></div><div class="meter"><i style="width:'+v+'%;background:'+level(v).c+'"></i></div></div>';
+            return '<div'+(k==='s1'?' class="on"':'')+'><div class="k">'+l+'</div><div class="v num">'+v+'<small>%</small></div><div class="meter"><i style="width:'+v+'%;background:'+level(v).c+'"></i></div></div>';
           }).join('') + '</div>' +
+        '<div class="boostrow"><div><div class="k">보강근무 가능성 <span>담당부서만 근무</span></div>' +
+          '<div class="meter"><i style="width:'+PB+'%"></i></div></div><div class="v num">'+PB+'<small>%</small></div></div>' +
         '<div class="est">추정값 · 눈은 서울 전체, 비는 서울서남권 기준 · 금천구 발령 기록으로 보정</div>' +
       '</div>';
     requestAnimationFrame(() => requestAnimationFrame(() => {
@@ -420,8 +469,9 @@ async function load(){
   const wtxt = (o, names) => (D.warnFail && !D.warnTime) ? '확인 중' : !o ? '–' : o.level ? names[o.level]+' 발효' : o.pre ? names.pre : '없음';
   const dot = p => '<i style="background:'+level(p).c+'"></i>';
   $('mini').innerHTML =
-    '<div class="li"><span>눈 발령 확률</span><b class="num">'+dot(pr(D.snow,'boost'))+pr(D.snow,'boost')+'%</b></div>' +
-    '<div class="li"><span>비 발령 확률</span><b class="num">'+dot(pr(D.rain,'boost'))+pr(D.rain,'boost')+'%</b></div>' +
+    '<div class="li"><span>눈 1단계 이상</span><b class="num">'+dot(pr(D.snow,'s1'))+pr(D.snow,'s1')+'%</b></div>' +
+    '<div class="li"><span>비 1단계 이상</span><b class="num">'+dot(pr(D.rain,'s1'))+pr(D.rain,'s1')+'%</b></div>' +
+    '<div class="li"><span>보강근무 (눈 · 비)</span><b class="num">'+pr(D.snow,'boost')+'% · '+pr(D.rain,'boost')+'%</b></div>' +
     '<div class="li"><span>서울 대설특보</span><b>'+esc(wtxt(D.snow,{2:'대설주의보',3:'대설경보',pre:'예비특보'}))+'</b></div>' +
     '<div class="li"><span>서남권 호우특보</span><b>'+esc(wtxt(D.rain,{1:'호우주의보',2:'호우경보',pre:'예비특보'}))+'</b></div>' +
     '<div class="li"><span>서울시 전체 발령</span><b>'+esc(M.seoulOrder || '발령 없음')+'</b></div>' +
@@ -434,8 +484,9 @@ async function load(){
     const swt = (o, names) => !o ? '–' : o.level ? names[o.level]+' 발효' : o.pre ? names.pre : '없음';
     $('swLbl').hidden = false; $('sw').hidden = false;
     $('sw').innerHTML =
-      '<div class="li"><span>참고 기준 발령 확률</span><b class="num">'+dot(c2('boost'))+c2('boost')+'%</b></div>' +
-      '<div class="li"><span>눈(서남권) · 비(서울)</span><b class="num">'+pr(S.snow,'boost')+'% · '+pr(S.rain,'boost')+'%</b></div>' +
+      '<div class="li"><span>참고 기준 1단계 이상</span><b class="num">'+dot(c2('s1'))+c2('s1')+'%</b></div>' +
+      '<div class="li"><span>눈(서남권) · 비(서울)</span><b class="num">'+pr(S.snow,'s1')+'% · '+pr(S.rain,'s1')+'%</b></div>' +
+      '<div class="li"><span>참고 기준 보강근무</span><b class="num">'+c2('boost')+'%</b></div>' +
       '<div class="li"><span>서남권 대설특보</span><b>'+esc(swt(S.snow,{2:'대설주의보',3:'대설경보',pre:'예비특보'}))+'</b></div>' +
       '<div class="li"><span>서울 호우특보</span><b>'+esc(swt(S.rain,{1:'호우주의보',2:'호우경보',pre:'예비특보'}))+'</b></div>';
   }
