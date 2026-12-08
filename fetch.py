@@ -13,7 +13,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "data.json")
 
 # 서울서남권 7개 구가 걸치는 기상청 격자 (구청·동 위치로 계산 + 기상청 격자표)
-GRIDS = [(58, 126), (58, 125), (58, 124), (59, 124), (59, 125), (59, 126)]
+GRIDS = [(58, 126), (58, 125), (58, 124), (59, 124), (59, 125), (59, 126)]   # 서울서남권 (비 기준)
+# 서울 25개 구 격자 (눈 기준: 금천구 제설 발령은 서울시 전체 발령을 따름)
+GRIDS_SEOUL = sorted(set(GRIDS + [(60, 127), (60, 126), (61, 127), (62, 126), (62, 128), (61, 128),
+                                  (61, 129), (59, 127), (61, 125), (61, 126)]))
 
 # 인증키 종류에 따라 주소를 고릅니다.
 #  - 공공데이터포털 키: 길고 % 또는 = 가 섞인 경우가 많음
@@ -29,8 +32,8 @@ FCST_URL = BASE + "/VilageFcstInfoService_2.0/getVilageFcst"
 WRN_URL = BASE + "/WthrWrnInfoService/getWthrWrnMsg"  # 기상특보 통보문 (서울 지점 109)
 
 
-def open_retry(req, tries=3, timeout=60):
-    """기상청 서버가 느릴 때를 대비해 60초씩 최대 3번 시도."""
+def open_retry(req, tries=3, timeout=40):
+    """기상청 서버가 느릴 때를 대비해 40초씩 최대 3번 시도."""
     import time
     last = None
     for i in range(tries):
@@ -101,31 +104,35 @@ GC_TMNX = {}            # 금천구 최저·최고: 'YYYYMMDD' -> {"tmn":, "tmx"
 
 
 def get_forecast():
+    """서울 전체(주 계산)와 서울서남권(참고) 두 가지로 격자 최댓값을 모음."""
     base_date, base_time = latest_base(datetime.now(KST))
-    hours = {}  # 'YYYYMMDDHH' -> 격자 중 최댓값
-    for nx, ny in GRIDS:
+    seoul, sw = {}, {}
+    new = lambda: {"pop": 0, "sno": 0.0, "pcp": 0.0, "pty": 0, "tmp": 99.0}
+    for nx, ny in GRIDS_SEOUL:
+        targets = [seoul] + ([sw] if (nx, ny) in GRIDS else [])
         items = call(FCST_URL, dict(pageNo=1, numOfRows=1500, base_date=base_date,
                                     base_time=base_time, nx=nx, ny=ny))
         for it in items:
             k = it["fcstDate"] + it["fcstTime"][:2]
-            h = hours.setdefault(k, {"pop": 0, "sno": 0.0, "pcp": 0.0, "pty": 0, "tmp": 99.0})
             c, v = it["category"], it["fcstValue"]
-            if c == "POP":
-                h["pop"] = max(h["pop"], int(float(v)))
-            elif c == "SNO":
-                h["sno"] = max(h["sno"], num(v, "cm"))
-            elif c == "PCP":
-                h["pcp"] = max(h["pcp"], num(v, "mm"))
-            elif c == "PTY":
-                h["pty"] = max(h["pty"], int(float(v)))
-            elif c == "TMP":
-                h["tmp"] = min(h["tmp"], float(v))
+            for T in targets:
+                h = T.setdefault(k, new())
+                if c == "POP":
+                    h["pop"] = max(h["pop"], int(float(v)))
+                elif c == "SNO":
+                    h["sno"] = max(h["sno"], num(v, "cm"))
+                elif c == "PCP":
+                    h["pcp"] = max(h["pcp"], num(v, "mm"))
+                elif c == "PTY":
+                    h["pty"] = max(h["pty"], int(float(v)))
+                elif c == "TMP":
+                    h["tmp"] = min(h["tmp"], float(v))
             if (nx, ny) == GC:
                 if c == "SKY":
                     GC_SKY[k] = int(float(v))
                 elif c in ("TMN", "TMX"):
                     GC_TMNX.setdefault(it["fcstDate"], {})[c.lower()] = float(v)
-    return base_date + base_time, dict(sorted(hours.items()))
+    return base_date + base_time, dict(sorted(seoul.items())), dict(sorted(sw.items()))
 
 
 NOW_URL = BASE + "/VilageFcstInfoService_2.0/getUltraSrtNcst"
@@ -203,17 +210,19 @@ def warnings_from_hub_now():
     if txt.lstrip().startswith("{"):
         raise RuntimeError(txt[:200].replace("\n", " "))
     res = {"snow": {"level": 0, "pre": False}, "rain": {"level": 0, "pre": False}, "t6": "", "t7": ""}
+    res_sw = {"snow": {"level": 0, "pre": False}, "rain": {"level": 0, "pre": False}}
     lines, sample = [], []
     for ln in txt.splitlines():
         if not ln.strip() or ln.lstrip().startswith("#"):
             continue
         if len(sample) < 8:
             sample.append(ln.strip())          # 전국 자료 몇 줄 (형식 확인용)
-        if "서울서남권" not in ln:
+        in_sw = "서울서남권" in ln
+        in_seoul = re.search(r"서울(동남|동북|서남|서북)권", ln) is not None
+        if not in_seoul:
             continue
         lines.append(ln.strip())
         cols = [c.strip() for c in re.split(r"[,\s]+", ln.strip()) if c.strip()]
-        # 특보 종류: 글자 코드(S/R) 또는 한글(대설/호우) 모두 인식
         kind = None
         for c in cols:
             if c in ("S", "대설"):
@@ -223,7 +232,6 @@ def warnings_from_hub_now():
         if kind is None:
             if "대설" in ln: kind = "snow"
             elif "호우" in ln: kind = "rain"
-        # 특보 수준: 숫자(1/2/3) 또는 한글(예비/주의보/경보) 모두 인식
         lvl = 0
         for c in cols:
             if c in ("1", "예비", "예비특보"): lvl = max(lvl, 1)
@@ -233,14 +241,18 @@ def warnings_from_hub_now():
             lvl = 3 if "경보" in ln else 2 if "주의보" in ln else 1 if "예비" in ln else 0
         if not kind or not lvl:
             continue
-        if lvl == 1:
-            res[kind]["pre"] = True
-            res[kind]["preText"] = ("대설" if kind == "snow" else "호우") + " 예비특보 (서울서남권)"
-        else:
-            lv = (lvl if kind == "snow" else lvl - 1)   # 대설: 주의보2·경보3 / 호우: 주의보1·경보2
-            res[kind]["level"] = max(res[kind]["level"], lv)
+        for R, ok, area in ((res, True, "서울"), (res_sw, in_sw, "서울서남권")):
+            if not ok:
+                continue
+            if lvl == 1:
+                R[kind]["pre"] = True
+                R[kind]["preText"] = ("대설" if kind == "snow" else "호우") + " 예비특보 (" + area + ")"
+            else:
+                lv = (lvl if kind == "snow" else lvl - 1)   # 대설: 주의보2·경보3 / 호우: 주의보1·경보2
+                R[kind]["level"] = max(R[kind]["level"], lv)
+    res["sw"] = res_sw
     res["sample"] = "\n".join(sample)
-    res["t6"] = "\n".join(lines) if lines else "(서울서남권 관련 줄 없음)\n--- 원문 앞부분 ---\n" + txt[:800]
+    res["t6"] = "\n".join(lines) if lines else "(서울 관련 줄 없음)\n--- 원문 앞부분 ---\n" + txt[:800]
     res["tmFc"] = datetime.now(KST).strftime("%Y%m%d%H%M")
     # 코드 설명(# 로 시작하는 줄)을 따로 저장: 특보종류·수준 코드 확인용
     res["legend"] = "\n".join(l for l in txt.splitlines() if l.lstrip().startswith("#"))[:4000]
@@ -355,7 +367,7 @@ def analyse(hours, wr):
     for i, h in enumerate(H):
         if h["sno"] > 0:
             if cur is None:
-                cur = {"start": i, "end": i, "total": 0.0, "pop": 0}
+                cur = {"start": i, "end": i, "total": 0.0, "pop": 0}  # pop: 서울 전체
                 events.append(cur)
             cur["end"] = i
             cur["total"] += h["sno"]
@@ -396,10 +408,16 @@ def analyse(hours, wr):
         p["boost"] = max(p["boost"], 95)
         p["s1"] = max(p["s1"], pop)
         p["s2"] = min(95, p["s2"] + 20)
+    # 금천구 실제 발령 기록(2024~2026 겨울) 반영 보정
+    #  - 5cm 이상 예보라도 예비특보·특보 없으면 1단계에 그친 경우가 있음(예: 3~8cm → 1단계)
+    #  - 3단계는 기록상 한 번도 없음(117년 만의 11월 폭설 때도 2단계)
+    if not pre and lv < 2:
+        p["s2"] = p["s2"] * 0.6
+    p["s3"] = min(p["s3"], 30)
     if lv >= 2:                               # 대설주의보 = 2단계(공식)
         p["s2"] = p["s1"] = p["boost"] = 100
-    if lv >= 3:                               # 대설경보 = 3단계(공식)
-        p["s3"] = 100
+    if lv >= 3:                               # 대설경보 = 3단계(공식)이나 실제 3단계 발령은 드묾
+        p["s3"] = 60
     p["s1"] = max(p["s1"], p["s2"]); p["boost"] = max(p["boost"], p["s1"])
     snow = {"total24": round(tot, 1), "pop": pop, "level": lv, "pre": pre,
             "preText": wr["snow"].get("preText", ""),
@@ -474,14 +492,14 @@ def main():
     if not KEY:
         out["errors"].append("KMA_KEY(인증키)가 설정되지 않았습니다.")
     try:
-        base, hours = get_forecast()
+        base, hours, hours_sw = get_forecast()
         out["base"] = base
     except Exception as e:
         out["errors"].append("예보 받기 실패: %s" % e)
-        hours = {}
+        hours, hours_sw = {}, {}
     try:
         wr = get_warnings()
-        out["warnState"] = {"snow": wr["snow"], "rain": wr["rain"]}
+        out["warnState"] = {"snow": wr["snow"], "rain": wr["rain"], "sw": wr.get("sw")}
         out["warnTime"] = out["updated"]
     except Exception as e:
         out["errors"].append("특보 받기 실패: %s" % e)
@@ -493,6 +511,8 @@ def main():
                 age = datetime.now(KST) - datetime.strptime(wt, "%Y-%m-%d %H:%M").replace(tzinfo=KST)
                 if age <= timedelta(hours=3):
                     wr["snow"], wr["rain"] = ws["snow"], ws["rain"]
+                    if ws.get("sw"):
+                        wr["sw"] = ws["sw"]
                     out["warnState"], out["warnTime"] = ws, wt
             except Exception:
                 pass
@@ -503,10 +523,13 @@ def main():
     except Exception as e:
         out["nowError"] = str(e)[:200]   # 현재 날씨는 못 받으면 화면에서 숨김
     if hours:
-        out["snow"], out["rain"], out["slots"] = analyse(hours, wr)
+        out["snow"], out["rain"], out["slots"] = analyse(hours, wr)          # 서울 전체 (주 계산)
+        wsw = wr.get("sw") or {"snow": {"level": 0, "pre": False}, "rain": {"level": 0, "pre": False}}
+        s2, r2, _ = analyse(hours_sw, wsw)                                    # 서울서남권 (참고)
+        out["sw"] = {"snow": s2, "rain": r2}
     elif old.get("slots"):
         # 예보를 못 받으면 이전 결과를 그대로 두고 오류만 표시
-        for k in ("base", "snow", "rain", "slots"):
+        for k in ("base", "snow", "rain", "slots", "sw"):
             if k in old:
                 out[k] = old[k]
         out["stale"] = True
