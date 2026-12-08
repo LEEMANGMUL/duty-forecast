@@ -44,6 +44,9 @@ b,strong{font-weight:650}
 .basis{margin-top:8px;font-size:clamp(14px,1.6vw,17px);color:var(--ink2)}
 .basis b{color:var(--ink);font-weight:600}
 
+.note{display:flex;flex-direction:column;gap:2px;background:#FFFFFF;border:1px solid #E5E5EA;border-radius:14px;padding:11px 14px;font-size:14px;line-height:1.5;color:#1D1D1F;margin-bottom:10px}
+.note b{font-weight:700}.note span{color:#6E6E73;font-size:13px}
+.note-big{border-color:#FFD8A1;background:#FFF8EC}.note-big b{color:#A35A00}
 .err{background:#FFF4F2;border:1px solid #F3C7BF;color:#8A2416;border-radius:16px;padding:14px 16px;font-size:14px;line-height:1.6;margin-bottom:16px}
 .err b{display:block;margin-bottom:2px}
 
@@ -232,6 +235,7 @@ pre{white-space:pre-wrap;background:var(--bg);padding:12px;border-radius:10px;fo
           실제 발령 기록으로 아직 보정하지 않았습니다.
         </div>
         <details class="raw"><summary class="small">기상청 특보 원문</summary><pre id="raw">–</pre></details>
+        <details class="raw"><summary class="small">기술 정보 (자료 받기 기록)</summary><pre id="tech">문제 없음</pre></details>
       </div>
     </div>
   </details>
@@ -305,7 +309,21 @@ async function load(){
   try { D = await (await fetch('data.json?t='+Date.now())).json(); }
   catch(e){ document.querySelector('.m-basis').textContent='자료를 불러오지 못했습니다.'; return; }
   try { M = await (await fetch('manual.json?t='+Date.now())).json(); } catch(e){}
-  if (D.errors && D.errors.length) $('errors').innerHTML = '<div class="err"><b>자료 받기 문제</b>'+D.errors.map(esc).join('<br>')+'</div>';
+  // 알림: 기술 오류 문장 대신 쉬운 안내로
+  const hm = t => { const m2 = /(\d{2})-(\d{2}) (\d{2}):(\d{2})/.exec(t||''); return m2 ? (+m2[1])+'월 '+(+m2[2])+'일 '+m2[3]+':'+m2[4] : '–'; };
+  const fcFail = (D.errors||[]).some(e => e.indexOf('예보') === 0);
+  const wrFail = D.warnFail || (D.errors||[]).some(e => e.indexOf('특보') === 0);
+  let note = '';
+  if (D.stale || (fcFail && !D.snow && !D.rain)) {
+    note += '<div class="note note-big"><b>기상청 예보가 아직 반영되지 않았어요.</b><span>지금 보이는 확률은 '+hm(D.updated)+' 자료예요. 15분마다 자동으로 다시 시도해요.</span></div>';
+  }
+  if (wrFail) {
+    note += '<div class="note"><b>특보 확인이 잠깐 늦어지고 있어요.</b><span>' +
+      (D.warnTime ? hm(D.warnTime)+'에 확인한 특보 상태를 보여 드려요. ' : '특보 상태는 아직 확인 전이에요. ') +
+      '15분 뒤 다시 확인해요.</span></div>';
+  }
+  $('errors').innerHTML = note;
+  if (D.errors && D.errors.length) $('tech').textContent = D.errors.join('\n');
 
   // 기준 시각
   let basis = '';
@@ -355,7 +373,7 @@ async function load(){
   }
 
   // 세부 정보
-  const wtxt = (o, names) => !o ? '–' : o.level ? names[o.level]+' 발효' : o.pre ? names.pre : '없음';
+  const wtxt = (o, names) => (D.warnFail && !D.warnTime) ? '확인 중' : !o ? '–' : o.level ? names[o.level]+' 발효' : o.pre ? names.pre : '없음';
   const dot = p => '<i style="background:'+level(p).c+'"></i>';
   $('mini').innerHTML =
     '<div class="li"><span>눈 발령 확률</span><b class="num">'+dot(pr(D.snow,'boost'))+pr(D.snow,'boost')+'%</b></div>' +

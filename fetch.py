@@ -394,9 +394,22 @@ def main():
         hours = {}
     try:
         wr = get_warnings()
+        out["warnState"] = {"snow": wr["snow"], "rain": wr["rain"]}
+        out["warnTime"] = out["updated"]
     except Exception as e:
         out["errors"].append("특보 받기 실패: %s" % e)
         wr = {"snow": {"level": 0, "pre": False}, "rain": {"level": 0, "pre": False}, "t6": "", "t7": ""}
+        # 3시간 안에 받아 둔 특보 상태가 있으면 그것을 대신 씀 (특보 없음으로 잘못 보이지 않게)
+        ws, wt = old.get("warnState"), old.get("warnTime")
+        if ws and wt:
+            try:
+                age = datetime.now(KST) - datetime.strptime(wt, "%Y-%m-%d %H:%M").replace(tzinfo=KST)
+                if age <= timedelta(hours=3):
+                    wr["snow"], wr["rain"] = ws["snow"], ws["rain"]
+                    out["warnState"], out["warnTime"] = ws, wt
+            except Exception:
+                pass
+        out["warnFail"] = True
     out["warn"] = {"tmFc": wr.get("tmFc", ""), "t6": wr.get("t6", ""), "t7": wr.get("t7", ""), "source": wr.get("source", ""), "legend": wr.get("legend", ""), "sample": wr.get("sample", "")}
     if hours:
         out["snow"], out["rain"], out["slots"] = analyse(hours, wr)
