@@ -29,12 +29,27 @@ FCST_URL = BASE + "/VilageFcstInfoService_2.0/getVilageFcst"
 WRN_URL = BASE + "/WthrWrnInfoService/getWthrWrnMsg"  # 기상특보 통보문 (서울 지점 109)
 
 
+def open_retry(req, tries=3, timeout=60):
+    """기상청 서버가 느릴 때를 대비해 60초씩 최대 3번 시도."""
+    import time
+    last = None
+    for i in range(tries):
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                return r.read()
+        except urllib.error.HTTPError:
+            raise
+        except Exception as e:
+            last = e
+            time.sleep(5)
+    raise RuntimeError("%d번 시도했지만 응답 없음 (%s)" % (tries, last))
+
+
 def call(url, params):
     q = urllib.parse.urlencode(dict(params, dataType="JSON", **{KEY_NAME: KEY}))
     req = urllib.request.Request(url + "?" + q, headers={"User-Agent": "Mozilla/5.0"})
     try:
-        with urllib.request.urlopen(req, timeout=30) as r:
-            txt = r.read().decode("utf-8", "replace")
+        txt = open_retry(req).decode("utf-8", "replace")
     except urllib.error.HTTPError as e:
         body = e.read().decode("utf-8", "replace")[:300].replace("\n", " ")
         raise RuntimeError("HTTP %s (%s) 응답내용: %s" % (e.code, "API허브" if IS_HUB else "공공데이터포털", body))
@@ -126,8 +141,7 @@ def get_text(url, params):
     q = urllib.parse.urlencode(dict(params, authKey=KEY))
     req = urllib.request.Request(url + "?" + q, headers={"User-Agent": "Mozilla/5.0"})
     try:
-        with urllib.request.urlopen(req, timeout=30) as r:
-            raw = r.read()
+        raw = open_retry(req)
     except urllib.error.HTTPError as e:
         body = e.read().decode("utf-8", "replace")[:200].replace("\n", " ")
         raise RuntimeError("HTTP %s 응답내용: %s" % (e.code, body))
@@ -220,9 +234,10 @@ def warnings_from_msg():
 
 def get_warnings():
     """여러 방법을 차례로 시도하고, 모두 실패하면 각 실패 이유를 모아서 알려 줌."""
-    tries = [("특보 통보문", warnings_from_msg)]
     if IS_HUB:
-        tries.append(("특보 현황(API허브)", warnings_from_hub_now))
+        tries = [("특보 현황(API허브)", warnings_from_hub_now)]   # API허브는 통보문 기능을 허용하지 않음
+    else:
+        tries = [("특보 통보문", warnings_from_msg)]
     fails = []
     for name, fn in tries:
         try:
@@ -391,6 +406,8 @@ def main():
             if k in old:
                 out[k] = old[k]
         out["stale"] = True
+        out["checked"] = out["updated"]                  # 마지막으로 시도한 시각
+        out["updated"] = old.get("updated", out["updated"])  # 화면의 '기준 시각'은 실제 자료 시각 유지
     json.dump(out, open(OUT, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     print(json.dumps({"updated": out["updated"], "errors": out["errors"]}, ensure_ascii=False))
 
