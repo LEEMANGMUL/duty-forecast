@@ -92,6 +92,11 @@ def num(v, unit):
     return max(nums)  # 범위는 큰 쪽(보수적으로)
 
 
+GC = (59, 124)          # 금천구 격자 (현재 날씨용)
+GC_SKY = {}             # 금천구 하늘상태: 'YYYYMMDDHH' -> 1 맑음 / 3 구름많음 / 4 흐림
+GC_TMNX = {}            # 금천구 최저·최고: 'YYYYMMDD' -> {"tmn":, "tmx":}
+
+
 def get_forecast():
     base_date, base_time = latest_base(datetime.now(KST))
     hours = {}  # 'YYYYMMDDHH' -> 격자 중 최댓값
@@ -110,7 +115,40 @@ def get_forecast():
                 h["pcp"] = max(h["pcp"], num(v, "mm"))
             elif c == "PTY":
                 h["pty"] = max(h["pty"], int(float(v)))
+            if (nx, ny) == GC:
+                if c == "SKY":
+                    GC_SKY[k] = int(float(v))
+                elif c in ("TMN", "TMX"):
+                    GC_TMNX.setdefault(it["fcstDate"], {})[c.lower()] = float(v)
     return base_date + base_time, dict(sorted(hours.items()))
+
+
+NOW_URL = BASE + "/VilageFcstInfoService_2.0/getUltraSrtNcst"
+
+
+def get_now(old):
+    """금천구 현재 날씨 (기상청 초단기실황: 매시 정시 관측, 약 40분 뒤 제공)."""
+    t = datetime.now(KST) - timedelta(minutes=45)
+    items = call(NOW_URL, dict(pageNo=1, numOfRows=50, base_date=t.strftime("%Y%m%d"),
+                               base_time=t.strftime("%H00"), nx=GC[0], ny=GC[1]))
+    v = {it["category"]: it["obsrValue"] for it in items}
+    if "T1H" not in v:
+        raise RuntimeError("실황 자료 없음")
+    f = lambda x: None if x in (None, "") else float(x)
+    now = {"t1h": round(f(v["T1H"]), 1), "reh": int(f(v.get("REH")) or 0) if v.get("REH") else None,
+           "wsd": f(v.get("WSD")), "rn1": f(v.get("RN1")) or 0, "pty": int(f(v.get("PTY")) or 0),
+           "time": t.strftime("%H:00"), "date": t.strftime("%Y%m%d")}
+    sky = GC_SKY.get(t.strftime("%Y%m%d%H")) or GC_SKY.get((t + timedelta(hours=1)).strftime("%Y%m%d%H"))
+    if sky:
+        now["sky"] = {1: "맑음", 3: "구름많음", 4: "흐림"}.get(sky, "")
+    mm = GC_TMNX.get(now["date"], {})
+    o = (old or {}).get("now") or {}
+    for k in ("tmn", "tmx"):
+        if k in mm:
+            now[k] = mm[k]
+        elif o.get("date") == now["date"] and o.get(k) is not None:
+            now[k] = o[k]          # 오늘 최저·최고는 아침 발표에만 있어 이전 값 유지
+    return now
 
 
 SNOW_WORDS = {"대설경보": 3, "대설주의보": 2}
@@ -411,6 +449,10 @@ def main():
                 pass
         out["warnFail"] = True
     out["warn"] = {"tmFc": wr.get("tmFc", ""), "t6": wr.get("t6", ""), "t7": wr.get("t7", ""), "source": wr.get("source", ""), "legend": wr.get("legend", ""), "sample": wr.get("sample", "")}
+    try:
+        out["now"] = get_now(old)
+    except Exception as e:
+        out["nowError"] = str(e)[:200]   # 현재 날씨는 못 받으면 화면에서 숨김
     if hours:
         out["snow"], out["rain"], out["slots"] = analyse(hours, wr)
     elif old.get("slots"):
