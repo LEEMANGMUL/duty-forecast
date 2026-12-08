@@ -1,7 +1,7 @@
 name: 서남권 비상근무 예보 갱신
 on:
   schedule:
-    - cron: "3,18,33,48 * * * *"   # 예비용 (깃허브가 자주 건너뜀)
+    - cron: "3,18,33,48 * * * *"
   workflow_dispatch: {}
   push:
     paths:
@@ -15,28 +15,36 @@ concurrency:
 jobs:
   update:
     runs-on: ubuntu-latest
-    timeout-minutes: 350
+    timeout-minutes: 340
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: 15분마다 계산 (약 5시간 반 반복)
+      - name: 15분마다 계산 (약 5시간 동안 반복)
         env:
           KMA_KEY: ${{ secrets.KMA_KEY }}
         run: |
           git config user.name "duty-bot"
           git config user.email "duty-bot@users.noreply.github.com"
-          for i in $(seq 1 22); do
-            python fetch.py || true
+          end=$((SECONDS + 5*3600))
+          while [ $SECONDS -lt $end ]; do
+            start=$SECONDS
+            git pull -q --rebase || true
+            timeout 600 python fetch.py || true
             git add data.json
             git diff --cached --quiet || git commit -q -m "비상근무 예보 갱신"
             git pull -q --rebase || true
             git push -q || true
-            sleep 900
+            used=$((SECONDS - start))
+            [ $used -lt 900 ] && sleep $((900 - used))
           done
-      - name: 다음 반복 시작
-        if: ${{ !cancelled() }}
+  next:
+    needs: update
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: 다음 반복 시작 (앞 작업이 실패하거나 시간 초과돼도 실행)
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh workflow run duty.yml --ref main
+        run: gh workflow run duty.yml --ref main -R ${{ github.repository }}
