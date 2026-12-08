@@ -37,8 +37,11 @@ def open_retry(req, tries=3, timeout=60):
         try:
             with urllib.request.urlopen(req, timeout=timeout) as r:
                 return r.read()
-        except urllib.error.HTTPError:
-            raise
+        except urllib.error.HTTPError as e:
+            if e.code < 500:      # 4xx(인증·신청 문제)는 다시 해도 같으니 바로 알림
+                raise
+            last = e              # 5xx(기상청 서버 과부하 등)는 다시 시도
+            time.sleep(5)
         except Exception as e:
             last = e
             time.sleep(5)
@@ -105,7 +108,7 @@ def get_forecast():
                                     base_time=base_time, nx=nx, ny=ny))
         for it in items:
             k = it["fcstDate"] + it["fcstTime"][:2]
-            h = hours.setdefault(k, {"pop": 0, "sno": 0.0, "pcp": 0.0, "pty": 0})
+            h = hours.setdefault(k, {"pop": 0, "sno": 0.0, "pcp": 0.0, "pty": 0, "tmp": 99.0})
             c, v = it["category"], it["fcstValue"]
             if c == "POP":
                 h["pop"] = max(h["pop"], int(float(v)))
@@ -115,6 +118,8 @@ def get_forecast():
                 h["pcp"] = max(h["pcp"], num(v, "mm"))
             elif c == "PTY":
                 h["pty"] = max(h["pty"], int(float(v)))
+            elif c == "TMP":
+                h["tmp"] = min(h["tmp"], float(v))
             if (nx, ny) == GC:
                 if c == "SKY":
                     GC_SKY[k] = int(float(v))
@@ -306,6 +311,39 @@ def prob(amount, th, pop):
     return pop * 0.1 if amount > 0 else 0
 
 
+MARGIN = 0.7   # 살짝 보수적: 공식 기준의 70%에 닿으면 '가능성 있음'으로 봄
+
+
+def official_prob(amount, th, pop):
+    """서울시 공식 기준선 + 살짝 보수적 여유.
+    기준 이상 → 기상청 강수확률 그대로 / 기준의 70% 이상 → 그 절반 / 그 아래 → 0"""
+    if amount >= th:
+        return pop
+    if amount >= th * MARGIN:
+        return pop * 0.5
+    return 0
+
+
+def snow_prob(amount, th, pop):
+    """눈은 발령이 잦아서 보수적으로(발령 쪽으로) 계산."""
+    if amount >= th:
+        return pop
+    if amount >= th * 0.5:
+        return pop * 0.8
+    return pop * 0.4 if amount > 0 else 0
+
+
+def rain_prob(amount, th, pop):
+    """비도 보수적으로(발령 쪽으로) 계산. 아주 약한 비는 거의 0으로 둠."""
+    if amount >= th:
+        return pop
+    if amount >= th * 0.5:
+        return pop * 0.8
+    if amount >= th * 0.25:
+        return pop * 0.4
+    return pop * 0.1 if amount > 0 else 0
+
+
 def analyse(hours, wr):
     keys = list(hours.keys())
     now_k = datetime.now(KST).strftime("%Y%m%d%H")
@@ -344,18 +382,23 @@ def analyse(hours, wr):
     ev = [e for e in events if e["start"] < 24]
     tot = max([e["total"] for e in ev], default=0.0)
     pop = max([e["pop"] for e in ev], default=max([h["pop"] for h in win], default=0))
+    # 보강: 눈 예보가 조금이라도 있거나, 강수확률 30% 이상 + 기온 2도 미만(서울시 강설 대응 기준)
+    cold = [h for h in win if h["pop"] >= 30 and h.get("tmp", 99) < 2]
+    cold_pop = max([h["pop"] for h in cold], default=0)
     p = {
-        "boost": pop if tot > 0 else 0,
-        "s1": prob(tot, 1, pop), "s2": prob(tot, 5, pop), "s3": prob(tot, 10, pop),
+        # 보강(공식): 눈 예보가 있거나, 강수확률 30% 이상 + 기온 2도 미만
+        "boost": max(pop if tot > 0 else 0, cold_pop),
+        # 1단계 1cm, 2단계 5cm, 3단계 10cm (서울시 강설 대응 단계)
+        "s1": official_prob(tot, 1, pop), "s2": official_prob(tot, 5, pop), "s3": official_prob(tot, 10, pop),
     }
     lv, pre = wr["snow"]["level"], wr["snow"]["pre"]
-    if pre:
-        p["s2"] = min(95, p["s2"] + 20)
+    if pre:                                   # 대설 예비특보
+        p["boost"] = max(p["boost"], 95)
         p["s1"] = max(p["s1"], pop)
-        p["boost"] = max(p["boost"], 90)
-    if lv >= 2:
+        p["s2"] = min(95, p["s2"] + 20)
+    if lv >= 2:                               # 대설주의보 = 2단계(공식)
         p["s2"] = p["s1"] = p["boost"] = 100
-    if lv >= 3:
+    if lv >= 3:                               # 대설경보 = 3단계(공식)
         p["s3"] = 100
     p["s1"] = max(p["s1"], p["s2"]); p["boost"] = max(p["boost"], p["s1"])
     snow = {"total24": round(tot, 1), "pop": pop, "level": lv, "pre": pre,
@@ -372,20 +415,26 @@ def analyse(hours, wr):
     m3 = max([h["r3"] for h in win], default=0.0)
     m12 = max([h["r12"] for h in win], default=0.0)
     rpop = max([h["pop"] for h in win], default=0)
-    q = {"s1": max(prob(m3, 60, rpop), prob(m12, 110, rpop)),
-         "s2": max(prob(m3, 90, rpop), prob(m12, 180, rpop))}
+    m24 = round(sum(h["pcp"] for h in win), 1)
+    q = {
+        # 1단계 = 호우주의보 기준(3시간 60mm 또는 12시간 110mm), 2단계 = 호우경보 기준(90mm·180mm)
+        "s1": max(official_prob(m3, 60, rpop), official_prob(m12, 110, rpop)),
+        "s2": max(official_prob(m3, 90, rpop), official_prob(m12, 180, rpop)),
+    }
+    rb = official_prob(m24, 30, rpop)        # 보강(공식) = 하루 30mm 이상 예보
     lv, pre = wr["rain"]["level"], wr["rain"]["pre"]
-    if pre:
+    if pre:                                   # 호우 예비특보 → 예비보강 이상
+        rb = max(rb, 95)
         q["s1"] = min(95, q["s1"] + 20)
     if lv >= 1:
         q["s1"] = 100
     if lv >= 2:
         q["s2"] = 100
     q["s1"] = max(q["s1"], q["s2"])
-    q["boost"] = 95 if pre else q["s1"]
+    q["boost"] = max(rb, q["s1"])
     if lv >= 1:
         q["boost"] = 100
-    rain = {"max3": m3, "max12": m12, "pop": rpop, "level": lv, "pre": pre,
+    rain = {"max3": m3, "max12": m12, "max24": m24, "pop": rpop, "level": lv, "pre": pre,
             "preText": wr["rain"].get("preText", ""),
             "probs": {k: round(min(v, 100)) for k, v in q.items()}}
     # 비: 3시간·12시간 누적이 호우특보 기준에 처음 닿는 시각 (앞으로 48시간)
