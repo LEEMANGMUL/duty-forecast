@@ -404,20 +404,23 @@ def analyse(hours, wr):
         "s1": official_prob(tot, 1, pop), "s2": official_prob(tot, 5, pop), "s3": official_prob(tot, 10, pop),
     }
     lv, pre = wr["snow"]["level"], wr["snow"]["pre"]
+    # 금천구 제설 발령 기록(2024~2026, 22건) × 서울 대설특보 이력 대조 결과로 보정
+    #  - 예비특보만 나온 4건: 모두 1단계 이상(1건은 2단계)
+    #  - 대설주의보 5건 중 2단계는 1건뿐, 나머지는 1단계
+    #  - 대설경보 1건(117년 만의 폭설)도 2단계, 3단계는 기록 없음
+    if lv < 3:
+        p["s2"] = p["s2"] * 0.6               # 5cm 이상 예보·예비특보·주의보에도 1단계에 그친 경우가 많음
+    p["s3"] = min(p["s3"], 20)
     if pre:                                   # 대설 예비특보
         p["boost"] = max(p["boost"], 95)
-        p["s1"] = max(p["s1"], pop)
-        p["s2"] = min(95, p["s2"] + 20)
-    # 금천구 실제 발령 기록(2024~2026 겨울) 반영 보정
-    #  - 5cm 이상 예보라도 예비특보·특보 없으면 1단계에 그친 경우가 있음(예: 3~8cm → 1단계)
-    #  - 3단계는 기록상 한 번도 없음(117년 만의 11월 폭설 때도 2단계)
-    if not pre and lv < 2:
-        p["s2"] = p["s2"] * 0.6
-    p["s3"] = min(p["s3"], 30)
-    if lv >= 2:                               # 대설주의보 = 2단계(공식)
-        p["s2"] = p["s1"] = p["boost"] = 100
-    if lv >= 3:                               # 대설경보 = 3단계(공식)이나 실제 3단계 발령은 드묾
-        p["s3"] = 60
+        p["s1"] = max(p["s1"], 90)
+        p["s2"] = min(60, p["s2"] + 20)       # 예비특보 4건 중 2단계 1건
+    if lv >= 2:                               # 대설주의보: 5건 중 2단계 1건, 나머지 1단계
+        p["boost"] = p["s1"] = 100
+        p["s2"] = min(max(p["s2"], 40), 60)
+    if lv >= 3:                               # 대설경보: 2단계 (3단계는 드묾)
+        p["s2"] = 100
+        p["s3"] = max(p["s3"], 20)
     p["s1"] = max(p["s1"], p["s2"]); p["boost"] = max(p["boost"], p["s1"])
     snow = {"total24": round(tot, 1), "pop": pop, "level": lv, "pre": pre,
             "preText": wr["snow"].get("preText", ""),
@@ -425,7 +428,10 @@ def analyse(hours, wr):
     firsth = next((h for h in H[:48] if h["sno"] > 0), None)
     if firsth:
         first = firsth["k"]
-        t = datetime.strptime(first, "%Y%m%d%H") - timedelta(hours=3)
+        st = datetime.strptime(first, "%Y%m%d%H")
+        t = st - timedelta(hours=3)
+        if st.hour <= 9:                      # 새벽·아침 눈 → 전날 밤 10시 발령이 많았음(기록 6건)
+            t = min(t, (st - timedelta(days=1)).replace(hour=22))
         snow["start"], snow["callTime"] = first, t.strftime("%Y%m%d%H")
         snow["startStage"] = firsth["snowStage"]
 
