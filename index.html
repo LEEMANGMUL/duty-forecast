@@ -59,6 +59,7 @@ b,strong{font-weight:650}
 .ring .bar{stroke:var(--accent);transition:stroke-dashoffset .9s cubic-bezier(.2,.8,.2,1)}
 .ring .in{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
 .pct{font-size:40cqw;font-weight:760;letter-spacing:-.06em;line-height:.9;color:var(--accentText);display:flex;align-items:flex-start}
+.pct.w3{font-size:31cqw}
 .pct small{font-size:.32em;font-weight:650;letter-spacing:-.02em;margin:.2em 0 0 .06em}
 .ring .cap{margin-top:3.5cqw;font-size:clamp(12px,4.2cqw,15px);color:var(--ink2);font-weight:500}
 
@@ -294,26 +295,34 @@ const stName = v => (ST[v] || ST[0])[0];
 // 밝기 차이: 회색(옅음) → 회청색 → 앰버(가장 밝음) → 주황빨강
 // 확률 높을 때 깐죽거리는 한마디 (날짜마다 바뀌고, 하루 동안은 같은 문장)
 const QUIPS = {
-  snowHi: ['제설 장갑 어디 뒀는지 기억나세요? 곧 찾으셔야 해요.',
-           '오늘 저녁 약속이요? 아이고, 눈이 먼저 잡았네요.',
-           '따뜻한 이불은 오늘만 양보하시죠. 눈이 기다립니다.',
-           '퇴근 후 치킨 시키지 마세요. 식기 전에 부를지도 몰라요.'],
-  rainHi: ['우산 말고 장화 챙기세요. 오늘은 그런 날이에요.',
-           '퇴근하고 침대랑 눈 마주치지 마세요. 정 들면 곤란해요.',
-           '빗소리 들으며 자려던 계획, 현장에서 듣게 되실지도요.',
-           '오늘 밤 일정 비워 두세요. 비가 먼저 예약했어요.'],
-  mid:    ['애매하죠? 그래서 더 신경 쓰이죠. 휴대폰 충전은 해 두세요.',
-           '반반이에요. 저녁은 일찍, 술은 내일로 미루시죠.',
-           '확답은 못 드려요. 대신 양말은 두툼한 걸로 추천해요.'],
-  low:    ['아마 괜찮을 거예요. 아마요.', '크게 걱정은 안 하셔도 돼요. 크게는요.'],
+  maxHi:  ['이쯤 되면 확률이 아니라 통보예요.',
+           '문자 기다리지 마세요. 문자가 기다리고 있어요.',
+           '오늘 저녁 메뉴는 컵라면으로 이미 정해졌어요.'],
+  snowHi: ['제설 장갑은 어디 뒀어요? 작년에 찾다 포기한 그거요.',
+           '오늘 밤 약속이요? 눈이 먼저 잡았어요. 눈은 노쇼 안 해요.',
+           '퇴근길에 첫눈이라고 설레지 마세요. 그 눈, 이따 직접 치우실 거예요.',
+           '치킨은 시키지 마세요. 식기 전에 부를지도 몰라요. 진짜로요.',
+           '오늘 밤 염화칼슘이랑 데이트 잡혔어요. 축하드려요.'],
+  rainHi: ['퇴근하고 침대랑 눈 마주치지 마세요. 정 들면 곤란해요.',
+           '우산은 소용없어요. 장화랑 체념을 챙기세요.',
+           '빗소리 들으며 자려던 계획, 현장 직관으로 바뀌었습니다.',
+           '오늘 밤 일정은 비가 먼저 찜했어요. 양보는 없대요.',
+           '집에 가는 게 아니라 잠깐 외출하는 거예요.'],
+  mid:    ['애매하죠? 원래 애매한 날 꼭 걸려요.',
+           '술은 내일로 미루세요. 확률이 당신을 지켜보고 있어요.',
+           '반반이에요. 동전 던지기 하실래요? 결과는 기상청이 정해요.'],
+  low:    ['아마 괜찮을 거예요. 아마요. 장담은 안 했어요.'],
   boost:  ['보강근무 가능성이 있어요. 보강은 담당부서만 근무해요.',
            '담당부서 보강근무 수준으로 보여요. 1단계 가능성은 낮아요.'],
-  none:   ['오늘은 편히 주무셔도 돼요.', '오늘 밤은 이불이 이겼습니다.']
+  none:   ['오늘 밤은 이불이 이겼습니다. 축하드려요.',
+           '오늘은 기상청도 쉬는 날이래요. 편히 주무세요.']
 };
-function quip(p1, pb, cause){
+function quip(p1, pb, cause, warn){
   // 놀리는 기준은 1단계 이상 확률 (보강은 담당부서만 근무하므로 놀리지 않음)
+  // '통보예요' 같은 최고 단계 문구는 실제 특보(주의보 이상)가 나와 있을 때만
   let key;
-  if (p1 >= 70) key = (cause === '비' ? 'rainHi' : 'snowHi');
+  if (p1 >= 90 && warn) key = 'maxHi';
+  else if (p1 >= 70) key = (cause === '비' ? 'rainHi' : 'snowHi');
   else if (p1 >= 40) key = 'mid';
   else if (pb >= 40) key = 'boost';
   else if (pb >= 15) key = 'low';
@@ -330,7 +339,7 @@ function level(p){
 
 function whenInfo(D){
   const c = [];
-  if (D.snow && D.snow.level) c.push({t:'지금', why:'대설특보 발효 중 (눈 '+stName(D.snow.level)+' 이상)', g:'확정', k:'0'});
+  if (D.snow && D.snow.level) c.push({t:'지금', why:(D.snow.level>=3?'대설경보':'대설주의보')+' 발효 중 (눈 '+stName(D.snow.level-1)+' 이상)', g:'확정', k:'0'});
   else if (D.snow && D.snow.callTime) c.push({t:ktxt(D.snow.callTime)+' 전후', why:'눈 시작 '+ktxt(D.snow.start)+' 예상 · 3시간 전 발령 관행 적용 · 눈 '+stName(D.snow.startStage), g:'추정', k:D.snow.callTime});
   if (D.rain && D.rain.level) c.push({t:'지금', why:'호우특보 발효 중 (비 '+stName(D.rain.level)+' 이상)', g:'확정', k:'0'});
   else if (D.rain && D.rain.start) c.push({t:ktxt(D.rain.start)+' 전후', why:'비가 호우주의보 기준에 닿는 시각 · 비 '+stName(D.rain.startStage), g:'추정', k:D.rain.start});
@@ -415,11 +424,11 @@ async function load(){
       '<div class="ring" role="img" aria-label="금천구 1단계 이상 발령 확률 '+P+'퍼센트">' +
         '<svg viewBox="0 0 200 200"><circle class="trk" cx="100" cy="100" r="'+R+'" fill="none" stroke-width="7"/>' +
         '<circle class="bar" id="ringBar" cx="100" cy="100" r="'+R+'" fill="none" stroke-width="7" stroke-linecap="round" stroke-dasharray="'+C.toFixed(1)+'" stroke-dashoffset="'+C.toFixed(1)+'"/></svg>' +
-        '<div class="in"><div class="pct num">'+P+'<small>%</small></div><div class="cap">발령 확률 · 1단계 이상</div></div>' +
+        '<div class="in"><div class="pct num'+(P>=100?' w3':'')+'">'+P+'<small>%</small></div><div class="cap">발령 확률 · 1단계 이상</div></div>' +
       '</div>' +
       '<div class="side">' +
         '<div class="verdict"><span class="dot"></span>'+L.word+'</div>' +
-        (function(){ const q = quip(P, PB, cause); return '<div class="quip'+(q.hot?' hot':'')+'">'+esc(q.text)+'</div>'; })() +
+        (function(){ const q = quip(P, PB, cause, !!((D.snow && D.snow.level) || (D.rain && D.rain.level))); return '<div class="quip'+(q.hot?' hot':'')+'">'+esc(q.text)+'</div>'; })() +
         (cause ? '<div class="cause">주 원인 <b>'+cause+'</b></div>' : '') +
         '<div class="when"><div class="when-k">'+CLOCK+'발령되면 언제부터?</div>' +
           (W.length ? W.map(w =>
