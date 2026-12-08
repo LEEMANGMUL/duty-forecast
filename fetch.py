@@ -447,9 +447,12 @@ def analyse(hours, wr):
     }
     rb = official_prob(m24, 30, rpop)        # 보강(공식) = 하루 30mm 이상 예보
     lv, pre = wr["rain"]["level"], wr["rain"]["pre"]
-    if pre:                                   # 호우 예비특보 → 예비보강 이상
+    # 금천구 풍수해 발령 기록(2025~2026, 13건) × 호우특보 이력 대조 결과로 보정
+    #  - 호우 예비특보(보통 16시 발표) 6건 중 5건이 그날 밤 22~23시 1단계, 1건은 보강
+    #  - 호우주의보 발효 시각 = 1단계, 호우경보 발효 시각 = 2단계 (분 단위까지 일치)
+    if pre:
         rb = max(rb, 95)
-        q["s1"] = min(95, q["s1"] + 20)
+        q["s1"] = max(q["s1"], 85)
     if lv >= 1:
         q["s1"] = 100
     if lv >= 2:
@@ -465,6 +468,13 @@ def analyse(hours, wr):
     rfirst = next((h for h in H[:48] if h["rainStage"] >= 1), None)
     if rfirst:
         rain["start"], rain["startStage"] = rfirst["k"], rfirst["rainStage"]
+    elif pre:
+        # 예비특보만 있고 기준량 예보가 없을 때: 기록상 그날 밤 10시 전후 1단계가 많았음
+        n = datetime.now(KST)
+        t = n.replace(hour=22, minute=0, second=0, microsecond=0)
+        if t <= n:
+            t = n + timedelta(hours=1)
+        rain["start"], rain["startStage"] = t.strftime("%Y%m%d%H"), 1
 
     # ---- 3시간 칸 (00·03·…·21시 단위로 맞춤, 최대 3일)
     groups = {}
@@ -529,13 +539,24 @@ def main():
     except Exception as e:
         out["nowError"] = str(e)[:200]   # 현재 날씨는 못 받으면 화면에서 숨김
     if hours:
-        out["snow"], out["rain"], out["slots"] = analyse(hours, wr)          # 서울 전체 (주 계산)
         wsw = wr.get("sw") or {"snow": {"level": 0, "pre": False}, "rain": {"level": 0, "pre": False}}
-        s2, r2, _ = analyse(hours_sw, wsw)                                    # 서울서남권 (참고)
-        out["sw"] = {"snow": s2, "rain": r2}
+        sA, rA, slA = analyse(hours, wr)          # 서울 전체 예보·서울 특보
+        sB, rB, slB = analyse(hours_sw, wsw)      # 서울서남권 예보·서남권 특보
+        # 주 계산: 눈은 서울 전체(서울시 제설 발령을 따름), 비는 서남권(서남권 호우특보 시각에 발령)
+        out["snow"], out["rain"] = sA, rB
+        rmap = {x["k"]: x for x in slB}
+        for x in slA:
+            y = rmap.get(x["k"])
+            if y:
+                for key in ("rain", "pcp", "r3", "r12"):
+                    if key in y:
+                        x[key] = y[key]
+        out["slots"] = slA
+        # 참고: 반대 기준 (눈은 서남권, 비는 서울 전체)
+        out["alt"] = {"snow": sB, "rain": rA}
     elif old.get("slots"):
         # 예보를 못 받으면 이전 결과를 그대로 두고 오류만 표시
-        for k in ("base", "snow", "rain", "slots", "sw"):
+        for k in ("base", "snow", "rain", "slots", "alt"):
             if k in old:
                 out[k] = old[k]
         out["stale"] = True
