@@ -78,6 +78,17 @@ b,strong{font-weight:650}
 .pct small{font-size:.32em;font-weight:650;letter-spacing:-.02em;margin:.2em 0 0 .06em}
 .ring .cap{margin-top:3.5cqw;font-size:clamp(12px,4.2cqw,15px);color:var(--ink2);font-weight:500}
 
+.rcol{display:flex;flex-direction:column;gap:18px;min-width:0}
+.ladder{background:var(--bg);border-radius:16px;padding:12px 12px 10px}
+.ld-h{font-size:12px;font-weight:650;color:var(--ink2);margin:0 4px 6px}
+.ld{display:flex;gap:10px;align-items:flex-start;padding:6px 8px;border-radius:10px;font-size:13px;color:var(--ink2);line-height:1.4}
+.ld-p{flex:0 0 46px;font-weight:600;font-size:12.5px;padding-top:1px}
+.ld-t{display:flex;flex-direction:column;min-width:0;word-break:keep-all}
+.ld-t b{font-weight:600}
+.ld.on{background:var(--card);color:var(--ink);box-shadow:inset 3px 0 0 var(--accent)}
+.ld.on .ld-p,.ld.on em{color:var(--accentText)}
+.ld em{font-style:normal;font-weight:600;font-size:13px;margin-top:2px}
+.ld-f{font-size:11px;color:var(--ink2);opacity:.8;margin:6px 4px 0}
 .side{display:flex;flex-direction:column;gap:18px;min-width:0}
 .verdict{display:flex;align-items:center;gap:12px;font-size:clamp(26px,3.2vw,36px);font-weight:750;letter-spacing:-.035em;line-height:1.15}
 .dot{width:12px;height:12px;border-radius:50%;background:var(--accent);flex:none}
@@ -182,6 +193,10 @@ pre{white-space:pre-wrap;background:var(--bg);padding:12px;border-radius:10px;fo
   .wrap{padding:22px 14px 48px}
   .head{margin:0 6px 16px}
   .hero{grid-template-columns:1fr;gap:18px;padding:22px 16px 18px;border-radius:24px}
+  .rcol{display:contents}
+  .rcol .ring{order:1}
+  .hero .side{order:2}
+  .ladder{order:3}
   .ring{max-width:232px}
   .when{padding:14px 16px}
   .when-w{font-size:12.5px}
@@ -310,6 +325,24 @@ const stName = v => (ST[v] || ST[0])[0];
 // 확률 구간별 강조색 하나 (c: 링·점·막대, t: 글자용 진한 색 — 흰 바탕 대비 4.5:1 이상)
 // 밝기 차이: 회색(옅음) → 회청색 → 앰버(가장 밝음) → 주황빨강
 // 확률 높을 때 깐죽거리는 한마디 (날짜마다 바뀌고, 하루 동안은 같은 문장)
+
+// ---- 확률 구간별 행동 안내 (깐죽 버전) · 1단계 이상 확률 기준
+const LADDER = [
+  [100, '100%',   '확정',         '특보 발효 중. 문자는 거들 뿐이에요.'],
+  [85,  '85~99',  '나간다고 생각', '예비특보 떴어요. 이제 받아들이세요.'],
+  [70,  '70~84',  '마음의 준비',   '장갑 찾고 저녁은 비워 두세요. 미련도요.'],
+  [40,  '40~69',  '약속 조심',     '술약속은 \'잠정\'으로만 잡으세요.'],
+  [0,   '0~39',   '신경 끄기',     '오늘은 그냥 사세요.']
+];
+function ladder(P, PB){
+  const cur = LADDER.findIndex(r => P >= r[0]);
+  // 보강만 있는 날은 담당부서를 놀리지 않도록 문구를 바꿈
+  const lowTxt = (PB >= 15) ? '1단계는 신경 끄세요. 보강은 담당부서 확인이에요.' : LADDER[LADDER.length-1][3];
+  return '<div class="ladder"><div class="ld-h">몇 %부터 각오할까?</div>' + LADDER.map((r,i) =>
+    '<div class="ld'+(i===cur?' on':'')+'"><span class="ld-p num">'+r[1]+'</span><span class="ld-t"><b>'+r[2]+'</b>'+
+    (i===cur ? '<em>'+(i===LADDER.length-1 ? lowTxt : r[3])+'</em>' : '')+'</span></div>').join('') +
+    '<div class="ld-f">계산 규칙 기준 · 실제 발령으로는 아직 검증 전</div></div>';
+}
 const QUIPS = {
   maxHi:  ['이쯤 되면 확률이 아니라 통보예요.',
            '문자 기다리지 마세요. 문자가 기다리고 있어요.',
@@ -437,11 +470,11 @@ async function load(){
     const R = 92, C = 2*Math.PI*R;
     main.className = 'hero';
     main.innerHTML =
-      '<div class="ring" role="img" aria-label="금천구 1단계 이상 발령 확률 '+P+'퍼센트">' +
+      '<div class="rcol"><div class="ring" role="img" aria-label="금천구 1단계 이상 발령 확률 '+P+'퍼센트">' +
         '<svg viewBox="0 0 200 200"><circle class="trk" cx="100" cy="100" r="'+R+'" fill="none" stroke-width="7"/>' +
         '<circle class="bar" id="ringBar" cx="100" cy="100" r="'+R+'" fill="none" stroke-width="7" stroke-linecap="round" stroke-dasharray="'+C.toFixed(1)+'" stroke-dashoffset="'+C.toFixed(1)+'"/></svg>' +
         '<div class="in"><div class="pct num'+(P>=100?' w3':'')+'">'+P+'<small>%</small></div><div class="cap">발령 확률 · 1단계 이상</div></div>' +
-      '</div>' +
+      '</div>' + ladder(P, PB) + '</div>' +
       '<div class="side">' +
         '<div class="verdict"><span class="dot"></span>'+L.word+'</div>' +
         (function(){ const q = quip(P, PB, cause, !!((D.snow && D.snow.level) || (D.rain && D.rain.level))); return '<div class="quip'+(q.hot?' hot':'')+'">'+esc(q.text)+'</div>'; })() +
