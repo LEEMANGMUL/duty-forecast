@@ -101,6 +101,7 @@ def num(v, unit):
 GC = (59, 124)          # 금천구 격자 (현재 날씨용)
 GC_SKY = {}             # 금천구 하늘상태: 'YYYYMMDDHH' -> 1 맑음 / 3 구름많음 / 4 흐림
 GC_TMNX = {}            # 금천구 최저·최고: 'YYYYMMDD' -> {"tmn":, "tmx":}
+GC_HOUR = {}            # 금천구 시간별 예보: 'YYYYMMDDHH' -> {tmp, sky, pty, pop, pcp, sno, reh, wsd}
 
 
 def get_forecast():
@@ -128,11 +129,46 @@ def get_forecast():
                 elif c == "TMP":
                     h["tmp"] = min(h["tmp"], float(v))
             if (nx, ny) == GC:
+                g = GC_HOUR.setdefault(k, {})
+                if c in ("TMP", "WSD"):
+                    g[c.lower()] = round(float(v), 1)
+                elif c in ("SKY", "PTY", "POP", "REH"):
+                    g[c.lower()] = int(float(v))
+                elif c == "PCP":
+                    g["pcp"] = num(v, "mm")
+                elif c == "SNO":
+                    g["sno"] = num(v, "cm")
                 if c == "SKY":
                     GC_SKY[k] = int(float(v))
                 elif c in ("TMN", "TMX"):
                     GC_TMNX.setdefault(it["fcstDate"], {})[c.lower()] = float(v)
     return base_date + base_time, dict(sorted(seoul.items())), dict(sorted(sw.items()))
+
+
+def gc_detail():
+    """금천구 상세 예보: 지금부터 24시간 시간별 + 오늘·내일·모레 오전/오후 요약 (기상청 단기예보, 금천구 격자)."""
+    now = datetime.now(KST).strftime("%Y%m%d%H")
+    keys = [k for k in sorted(GC_HOUR) if k >= now and "tmp" in GC_HOUR[k]]
+    hourly = [dict(k=k, **GC_HOUR[k]) for k in keys[:24]]
+    def wcode(hs):
+        p = max((h.get("pty", 0) for h in hs), default=0)
+        if p:
+            return {1: "rain", 2: "sleet", 3: "snow", 4: "rain"}.get(p, "rain")
+        sk = [h.get("sky", 1) for h in hs]
+        return {1: "sun", 3: "partly", 4: "cloud"}.get(max(set(sk), key=sk.count), "cloud")
+    days = []
+    for d in sorted({k[:8] for k in GC_HOUR})[:3]:
+        hs = [GC_HOUR[k] for k in sorted(GC_HOUR) if k[:8] == d]
+        am = [h for k, h in sorted(GC_HOUR.items()) if k[:8] == d and int(k[8:]) < 12]
+        pm = [h for k, h in sorted(GC_HOUR.items()) if k[:8] == d and int(k[8:]) >= 12]
+        mm = GC_TMNX.get(d, {})
+        tt = [h["tmp"] for h in hs if "tmp" in h]
+        days.append({"d": d,
+                     "tmn": mm.get("tmn", min(tt) if tt else None), "tmx": mm.get("tmx", max(tt) if tt else None),
+                     "amPop": max((h.get("pop", 0) for h in am), default=None) if am else None,
+                     "pmPop": max((h.get("pop", 0) for h in pm), default=None) if pm else None,
+                     "am": wcode(am) if am else "", "pm": wcode(pm) if pm else ""})
+    return {"hourly": hourly, "days": days}
 
 
 NOW_URL = BASE + "/VilageFcstInfoService_2.0/getUltraSrtNcst"
@@ -579,11 +615,15 @@ def main():
                     if key in y:
                         x[key] = y[key]
         out["slots"] = slA
+        try:
+            out["gc"] = gc_detail()
+        except Exception as e:
+            out["errors"].append("금천구 상세 예보 정리 실패: %s" % e)
         # 참고: 반대 기준 (눈은 서남권, 비는 서울 전체)
         out["alt"] = {"snow": sB, "rain": rA}
     elif old.get("slots"):
         # 예보를 못 받으면 이전 결과를 그대로 두고 오류만 표시
-        for k in ("base", "snow", "rain", "slots", "alt"):
+        for k in ("base", "snow", "rain", "slots", "alt", "gc"):
             if k in old:
                 out[k] = old[k]
         out["stale"] = True
