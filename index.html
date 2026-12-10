@@ -94,6 +94,11 @@ b,strong{font-weight:650}
 .side{display:flex;flex-direction:column;gap:18px;min-width:0}
 .verdict{display:flex;align-items:center;gap:12px;font-size:clamp(26px,3.2vw,36px);font-weight:750;letter-spacing:-.035em;line-height:1.15}
 .dot{width:12px;height:12px;border-radius:50%;background:var(--accent);flex:none}
+.typ{display:inline-flex;align-items:center;gap:5px;border-radius:99px;padding:.35em .8em .35em .65em;font-size:clamp(13px,5.2cqw,18px);font-weight:700;letter-spacing:-.01em;margin-bottom:1cqw}
+.typ svg{width:1.15em;height:1.15em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.typ.snow{background:#E5F1FF;color:#0060DF}
+.typ.rain{background:#E3F5F3;color:#00796B}
+.typ.both{background:#EEEAFB;color:#5B3FC4}
 .cause{font-size:15px;color:var(--ink2);margin-top:-10px}
 .quip{font-size:16px;line-height:1.5;color:var(--ink2);margin-top:-8px;font-weight:500;word-break:keep-all}
 .quip.hot{font-size:18px;font-weight:700;color:var(--accentText)}
@@ -531,6 +536,13 @@ async function load(){
     const sb = pr(D.snow,'boost'), rb = pr(D.rain,'boost');
     const cause = (s1s||s1r) ? (s1s >= s1r ? '눈' : '비') : ((sb===0 && rb===0) ? '' : (sb >= rb ? '눈' : '비'));
     const W = whenInfo(D);
+    // 어떤 비상인지: 1단계 확률 15% 이상인 쪽 (둘 다면 '제설 + 수방')
+    const SNOWI = '<svg viewBox="0 0 24 24"><path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9M9.5 4.5 12 7l2.5-2.5M9.5 19.5 12 17l2.5 2.5"/></svg>';
+    const RAINI = '<svg viewBox="0 0 24 24"><path d="M3.5 12a8.5 8.5 0 0 1 17 0z"/><path d="M12 12v6.5a2 2 0 0 1-4 0"/><path d="M12 3.5V2"/></svg>';
+    const tS = s1s >= 15, tR = s1r >= 15;
+    const typ = (tS && tR) ? {k:'both', n:'제설 + 수방 비상', i:SNOWI+RAINI}
+              : tS ? {k:'snow', n:'제설 비상', i:SNOWI}
+              : tR ? {k:'rain', n:'수방 비상', i:RAINI} : null;
     document.documentElement.style.setProperty('--accent', L.c);
     document.documentElement.style.setProperty('--accentText', L.t);
     const R = 92, C = 2*Math.PI*R;
@@ -539,12 +551,13 @@ async function load(){
       '<div class="rcol"><div class="ring" role="img" aria-label="금천구 1단계 이상 발령 확률 '+P+'퍼센트">' +
         '<svg viewBox="0 0 200 200"><circle class="trk" cx="100" cy="100" r="'+R+'" fill="none" stroke-width="7"/>' +
         '<circle class="bar" id="ringBar" cx="100" cy="100" r="'+R+'" fill="none" stroke-width="7" stroke-linecap="round" stroke-dasharray="'+C.toFixed(1)+'" stroke-dashoffset="'+C.toFixed(1)+'"/></svg>' +
-        '<div class="in"><div class="pct num'+(P>=100?' w3':'')+'">'+P+'<small>%</small></div><div class="cap">발령 확률 · 1단계 이상</div></div>' +
+        '<div class="in">'+(typ ? '<div class="typ '+typ.k+'">'+typ.i+'<span>'+typ.n+'</span></div>' : '')+'<div class="pct num'+(P>=100?' w3':'')+'">'+P+'<small>%</small></div><div class="cap">발령 확률 · 1단계 이상</div></div>' +
       '</div>' + ladder(P, PB) + '</div>' +
       '<div class="side">' +
         '<div class="verdict"><span class="dot"></span>'+L.word+'</div>' +
         (function(){ const q = quip(P, PB, cause, !!((D.snow && D.snow.level) || (D.rain && D.rain.level))); return '<div class="quip'+(q.hot?' hot':'')+'">'+esc(q.text)+'</div>'; })() +
-        (cause ? '<div class="cause">주 원인 <b>'+cause+'</b></div>' : '') +
+        (typ ? '<div class="cause">'+(typ.k==='both' ? '눈 <b>'+s1s+'%</b> · 비 <b>'+s1r+'%</b>' : typ.k==='snow' ? '눈 때문에 <b>제설</b> 비상근무 가능성' : '비 때문에 <b>수방(풍수해)</b> 비상근무 가능성')+'</div>'
+          : cause ? '<div class="cause">주 원인 <b>'+cause+'</b></div>' : '') +
         '<div class="when"><div class="when-k">'+CLOCK+'발령되면 언제부터?</div>' +
           (W.length ? W.map(w =>
               '<div class="when-i"><div class="when-v num">'+esc(w.t)+'</div><div class="when-w">'+esc(w.why)+
