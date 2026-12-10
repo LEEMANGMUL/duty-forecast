@@ -155,9 +155,11 @@ b,strong{font-weight:650}
 .h-t{font-size:10.5px;color:#8E8E93}.h-t.b{color:#1D1D1F;font-weight:650}
 .h-i{width:18px;height:18px}.h-i svg{width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .h-c{font-size:13px;font-weight:600;color:#1D1D1F}
-.h-p{font-size:10px;color:#C7C7CC}.h-p.w{color:#0A84FF;font-weight:600}
-.wx .wx-time{position:absolute;top:12px;right:16px}
-.wx-hr{padding-top:12px}
+.h-p{font-size:10px;color:#C7C7CC}
+.h-n{font-size:9.5px;height:12px;line-height:12px;white-space:nowrap;letter-spacing:-.04em;font-weight:600;color:#8E8E93}
+.h-n.il{color:#64A8E8}.h-n.im{color:#0A84FF}.h-n.ih{color:#FF9F0A}.h-n.ix{color:#FF3B30}.h-p.w{color:#0A84FF;font-weight:600}
+.wx .wx-time{display:none}
+.wx-hr{padding-top:0}
 @media (max-width:760px){.wx{flex-wrap:wrap}.wx-hr{flex-basis:100%;justify-content:flex-start;margin:2px 0 0;padding-top:8px;border-top:1px solid #F2F2F7}.h{flex-basis:38px}}
 
 /* 세부 정보 (iOS 목록 형태) */
@@ -359,6 +361,21 @@ function gcIcon(h){
   return 'cloud';
 }
 const ICOL = {sun:'#FF9F0A', moon:'#AEAEB2', partly:'#AEAEB2', cloud:'#AEAEB2', rain:'#0A84FF', snow:'#5AC8FA'};
+// 강수 강도: 기상청 예보 용어 기준 (시간당 강수량·적설)
+function gcInt(h){
+  const p = h.pty || 0, mm = h.pcp || 0, cm = h.sno || 0;
+  if ([3,7].includes(p) || (p === 2 || p === 6) && cm > 0) {
+    if (p === 7 || cm > 0 && cm < 0.1) return ['눈날림','il'];
+    return cm >= 1 ? ['많은눈','ih'] : ['눈','im'];
+  }
+  if (p === 5 || p === 6) return ['빗방울','il'];
+  if (!p) return null;
+  if (p === 2) return ['비/눈','im'];
+  if (mm >= 30) return ['매우강한비','ix'];
+  if (mm >= 15) return ['강한비','ih'];
+  if (mm >= 3)  return ['비','im'];
+  return ['약한비','il'];
+}
 function gcStrip(D){
   const H = (D.gc && D.gc.hourly) || []; if (!H.length) return '';
   return '<div class="wx-hr" aria-label="금천구 시간별 예보">' + H.slice(1, 13).map(h => {
@@ -366,7 +383,8 @@ function gcStrip(D){
     return '<div class="h"><span class="h-t'+(hh===0?' b':'')+'">'+(hh===0?'내일':hh+'시')+'</span>' +
       '<span class="h-i" style="color:'+ICOL[ic]+'">'+WICON[ic]+'</span>' +
       '<span class="h-c num">'+Math.round(h.tmp)+'°</span>' +
-      '<span class="h-p num'+(h.pop>=30?' w':'')+'">'+h.pop+'%</span></div>';
+      '<span class="h-p num'+(h.pop>=30?' w':'')+'">'+h.pop+'%</span>' +
+      (function(){ const t = gcInt(h); return '<span class="h-n'+(t?' '+t[1]:'')+'">'+(t?t[0]:'')+'</span>'; })() + '</div>';
   }).join('') + '</div>';
 }
 
@@ -559,7 +577,7 @@ async function load(){
     if (n.tmn != null && n.tmx != null) sub.push('오늘 '+Math.round(n.tmn)+'° / '+Math.round(n.tmx)+'°');
     const wx = $('wx'); wx.hidden = false;
     wx.innerHTML = '<div class="wx-ic" style="color:'+(ic==='sun'?'#FF9F0A':'#8E8E93')+'">'+WICON[ic]+'</div>' +
-      '<div class="wx-main"><div class="wx-k">지금 금천구 날씨</div>' +
+      '<div class="wx-main"><div class="wx-k">지금 금천구 날씨 <span style="font-weight:400;color:#AEAEB2">· '+esc(n.time||'')+' 관측</span></div>' +
       '<div class="wx-top"><span class="wx-t">'+n.t1h+'°</span><span class="wx-s">'+esc(ptyName || n.sky || '')+'</span></div>' +
       '<div class="wx-sub">'+sub.map(x=>'<span style="white-space:nowrap">'+esc(x)+'</span>').join(' · ')+'</div></div>' +
       gcStrip(D) +
