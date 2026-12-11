@@ -711,7 +711,7 @@
   ]
  },
  "stale": true,
- "checked": "2026-12-11 14:01",
+ "checked": "2026-12-11 14:16",
  "midError": "3번 시도했지만 응답 없음 (<urlopen error timed out>)",
  "mid": {
   "tmFc": "202612101800",
