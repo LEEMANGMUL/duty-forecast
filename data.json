@@ -4,27 +4,6 @@
   "예보 받기 실패: 3번 시도했지만 응답 없음 (<urlopen error timed out>)",
   "특보 받기 실패: 특보 현황(API허브): 3번 시도했지만 응답 없음 (<urlopen error timed out>)"
  ],
- "warnState": {
-  "snow": {
-   "level": 0,
-   "pre": false
-  },
-  "rain": {
-   "level": 0,
-   "pre": false
-  },
-  "sw": {
-   "snow": {
-    "level": 0,
-    "pre": false
-   },
-   "rain": {
-    "level": 0,
-    "pre": false
-   }
-  }
- },
- "warnTime": "2026-12-11 13:30",
  "warnFail": true,
  "warn": {
   "tmFc": "",
@@ -711,7 +690,7 @@
   ]
  },
  "stale": true,
- "checked": "2026-12-11 16:16",
+ "checked": "2026-12-11 16:31",
  "midError": "3번 시도했지만 응답 없음 (<urlopen error timed out>)",
  "mid": {
   "tmFc": "202612101800",
