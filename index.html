@@ -412,7 +412,10 @@ function gcStrip(D){
 // ---- 비상근무 점쳐보기 (단기 3일 + 중기 4~10일, 재미용)
 function fortune(x){
   const ws = [x.am, x.pm], pops = [x.amPop||0, x.pmPop||0];
-  const snowy = ws.some(w => w === 'snow' || w === 'sleet'), rainy = ws.some(w => w === 'rain');
+  // 비/눈은 최저기온이 0도 이하일 때만 눈으로 봄 (영상이면 거의 비로 내림)
+  const cold = x.tmn != null && x.tmn <= 0;
+  const snowy = ws.some(w => w === 'snow' || (w === 'sleet' && cold));
+  const rainy = ws.some(w => w === 'rain' || (w === 'sleet' && !cold));
   const pop = Math.max(...pops), m = +x.d.slice(4,6), summer = m >= 6 && m <= 9;
   if (snowy && pop >= 60) return {g:'대흉', c:'f5', t:'삽 운세. 제설 기운이 강해요.'};
   if (snowy && pop >= 30) return {g:'흉', c:'f4', t:'장갑 운. 눈 소식이 어른거려요.'};
