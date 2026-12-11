@@ -171,6 +171,77 @@ def gc_detail():
     return {"hourly": hourly, "days": days}
 
 
+MID_LAND_URL = BASE + "/MidFcstInfoService/getMidLandFcst"   # 중기 육상예보 (날씨·강수확률)
+MID_TA_URL = BASE + "/MidFcstInfoService/getMidTa"           # 중기 기온예보
+MID_LAND_REG = "11B00000"   # 서울·인천·경기도
+MID_TA_REG = "11B10101"     # 서울
+
+
+def mid_tmfc(now):
+    """중기예보 발표시각: 06시·18시 하루 두 번. 발표 직후엔 자료가 늦게 올라오므로 30분 여유."""
+    t = now - timedelta(minutes=30)
+    if t.hour >= 18:
+        return t.strftime("%Y%m%d") + "1800", t.date()
+    if t.hour >= 6:
+        return t.strftime("%Y%m%d") + "0600", t.date()
+    y = t - timedelta(days=1)
+    return y.strftime("%Y%m%d") + "1800", y.date()
+
+
+def wf_code(txt):
+    txt = txt or ""
+    if "눈" in txt and "비" in txt:
+        return "sleet"
+    if "눈" in txt:
+        return "snow"
+    if "비" in txt or "소나기" in txt:
+        return "rain"
+    if "흐림" in txt:
+        return "cloud"
+    if "구름많음" in txt:
+        return "partly"
+    if "맑음" in txt:
+        return "sun"
+    return ""
+
+
+def get_mid():
+    """기상청 중기예보(3~10일 뒤) — 서울·인천·경기 육상예보 + 서울 기온. '비상근무 점쳐보기'용."""
+    now = datetime.now(KST)
+    tmfc, d0 = mid_tmfc(now)
+    land = call(MID_LAND_URL, {"pageNo": 1, "numOfRows": 10, "regId": MID_LAND_REG, "tmFc": tmfc})
+    if not land:
+        tmfc, d0 = mid_tmfc(now - timedelta(hours=12))   # 아직 안 올라왔으면 직전 발표분
+        land = call(MID_LAND_URL, {"pageNo": 1, "numOfRows": 10, "regId": MID_LAND_REG, "tmFc": tmfc})
+    if not land:
+        raise RuntimeError("중기 육상예보 자료 없음 (%s)" % tmfc)
+    L = land[0]
+    try:
+        ta = call(MID_TA_URL, {"pageNo": 1, "numOfRows": 10, "regId": MID_TA_REG, "tmFc": tmfc})
+        T = ta[0] if ta else {}
+    except Exception:
+        T = {}
+    days = []
+    for n in range(3, 11):
+        d = (d0 + timedelta(days=n)).strftime("%Y%m%d")
+        am, pm = L.get("wf%dAm" % n), L.get("wf%dPm" % n)
+        if am is None and pm is None:
+            am = pm = L.get("wf%d" % n)
+        if am is None:
+            continue
+        pa = L.get("rnSt%dAm" % n, L.get("rnSt%d" % n))
+        pp = L.get("rnSt%dPm" % n, L.get("rnSt%d" % n))
+        def to_i(v):
+            try:
+                return int(float(v))
+            except (TypeError, ValueError):
+                return None
+        days.append({"d": d, "am": wf_code(am), "pm": wf_code(pm), "amPop": to_i(pa), "pmPop": to_i(pp),
+                     "tmn": to_i(T.get("taMin%d" % n)), "tmx": to_i(T.get("taMax%d" % n)),
+                     "amTxt": am, "pmTxt": pm})
+    return {"tmFc": tmfc, "days": days}
+
+
 NOW_URL = BASE + "/VilageFcstInfoService_2.0/getUltraSrtNcst"
 
 
@@ -629,6 +700,13 @@ def main():
         out["stale"] = True
         out["checked"] = out["updated"]                  # 마지막으로 시도한 시각
         out["updated"] = old.get("updated", out["updated"])  # 화면의 '기준 시각'은 실제 자료 시각 유지
+    # 중기예보 (비상근무 점쳐보기용, 실패해도 다른 화면에는 영향 없음)
+    try:
+        out["mid"] = get_mid()
+    except Exception as e:
+        out["midError"] = str(e)[:200]
+        if old.get("mid"):
+            out["mid"] = old["mid"]
     json.dump(out, open(OUT, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     append_history(out)
     print(json.dumps({"updated": out["updated"], "errors": out["errors"]}, ensure_ascii=False))
