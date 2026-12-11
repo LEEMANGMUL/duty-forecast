@@ -173,11 +173,13 @@ b,strong{font-weight:650}
 .h-i{width:18px;height:18px}.h-i svg{width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .h-c{font-size:13px;font-weight:600;color:#1D1D1F}
 .h-p{font-size:10px;color:#C7C7CC}
+.wx-late{display:inline-block;margin-left:6px;font-size:11px;font-weight:600;color:#A35A00;background:#FFF4E0;border-radius:99px;padding:1px 8px;vertical-align:1px}
+.wx.late .wx-t,.wx.late .wx-ic{opacity:.55}
 .h-n{font-size:9.5px;height:12px;line-height:12px;white-space:nowrap;letter-spacing:-.04em;font-weight:600;color:#8E8E93}
 .h-n.il{color:#64A8E8}.h-n.im{color:#0A84FF}.h-n.ih{color:#FF9F0A}.h-n.ix{color:#FF3B30}.h-p.w{color:#0A84FF;font-weight:600}
 .wx .wx-time{display:none}
 .wx-hr{padding-top:0}
-@media (max-width:760px){.wx{flex-wrap:wrap}.wx-hr{flex-basis:100%;justify-content:flex-start;margin:2px 0 0;padding-top:8px;border-top:1px solid #F2F2F7}.h{flex-basis:38px}}
+@media (max-width:760px){.wx-late{display:table;margin:4px 0 0}.wx-main{flex:1 1 0;min-width:0}.wx{flex-wrap:wrap}.wx-hr{flex-basis:100%;justify-content:flex-start;margin:2px 0 0;padding-top:8px;border-top:1px solid #F2F2F7}.h{flex-basis:38px}}
 
 /* 세부 정보 (iOS 목록 형태) */
 .lbl{margin:36px 6px 8px;font-size:13px;font-weight:600;color:var(--ink2)}
@@ -398,7 +400,9 @@ function gcInt(h){
 }
 function gcStrip(D){
   const H = (D.gc && D.gc.hourly) || []; if (!H.length) return '';
-  return '<div class="wx-hr" aria-label="금천구 시간별 예보">' + H.slice(1, 13).map(h => {
+  const nowK = (() => { const t = new Date(Date.now() + 9*3600e3); return t.toISOString().slice(0,13).replace(/[-T]/g,''); })();
+  const HF = H.filter(h => h.k > nowK);
+  return '<div class="wx-hr" aria-label="금천구 시간별 예보">' + HF.slice(0, 12).map(h => {
     const hh = +h.k.slice(8,10), ic = gcIcon(h);
     return '<div class="h"><span class="h-t'+(hh===0?' b':'')+'">'+(hh===0?'내일':hh+'시')+'</span>' +
       '<span class="h-i" style="color:'+ICOL[ic]+'">'+WICON[ic]+'</span>' +
@@ -640,9 +644,9 @@ async function load(){
     if (n.reh != null) sub.push('습도 '+n.reh+'%');
     if (n.wsd != null) sub.push('바람 '+n.wsd+'m/s');
     if (n.tmn != null && n.tmx != null) sub.push('오늘 '+Math.round(n.tmn)+'° / '+Math.round(n.tmx)+'°');
-    const wx = $('wx'); wx.hidden = false;
+    const wx = $('wx'); wx.hidden = false; wx.classList.toggle('late', !!D.nowStale);
     wx.innerHTML = '<div class="wx-ic" style="color:'+(ic==='sun'?'#FF9F0A':'#8E8E93')+'">'+WICON[ic]+'</div>' +
-      '<div class="wx-main"><div class="wx-k">지금 금천구 날씨 <span style="font-weight:400;color:#AEAEB2">· '+esc(n.time||'')+' 관측</span></div>' +
+      '<div class="wx-main"><div class="wx-k">'+(D.nowStale ? '금천구 날씨' : '지금 금천구 날씨')+' <span style="font-weight:400;color:#AEAEB2">· '+esc(n.time||'')+' 관측</span>'+(D.nowStale ? ' <span class="wx-late">기상청 응답 지연 · 마지막 자료</span>' : '')+'</div>' +
       '<div class="wx-top"><span class="wx-t">'+n.t1h+'°</span><span class="wx-s">'+esc(ptyName || n.sky || '')+'</span></div>' +
       '<div class="wx-sub">'+sub.map(x=>'<span style="white-space:nowrap">'+esc(x)+'</span>').join(' · ')+'</div></div>' +
       gcStrip(D) +

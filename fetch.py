@@ -671,7 +671,17 @@ def main():
     try:
         out["now"] = get_now(old)
     except Exception as e:
-        out["nowError"] = str(e)[:200]   # 현재 날씨는 못 받으면 화면에서 숨김
+        out["nowError"] = str(e)[:200]
+        # 못 받으면 마지막으로 받은 날씨를 6시간까지 그대로 보여 줌 (화면에 '응답 지연' 표시)
+        o = old.get("now")
+        if o and o.get("date") and o.get("time"):
+            try:
+                ot = datetime.strptime(o["date"] + o["time"][:2], "%Y%m%d%H").replace(tzinfo=KST)
+                if datetime.now(KST) - ot <= timedelta(hours=6):
+                    out["now"] = o
+                    out["nowStale"] = True
+            except ValueError:
+                pass
     if hours:
         wsw = wr.get("sw") or {"snow": {"level": 0, "pre": False}, "rain": {"level": 0, "pre": False}}
         sA, rA, slA = analyse(hours, wr)          # 서울 전체 예보·서울 특보
