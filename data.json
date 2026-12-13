@@ -1,7 +1,7 @@
 {
- "updated": "2026-12-13 20:33",
+ "updated": "2026-12-13 20:48",
  "errors": [
-  "특보 받기 실패: 특보 현황(API허브): 3번 시도했지만 응답 없음 (<urlopen error [Errno 104] Connection reset by peer>)"
+  "특보 받기 실패: 특보 현황(API허브): 3번 시도했지만 응답 없음 (The read operation timed out)"
  ],
  "base": "202612132000",
  "warnState": {
@@ -37,11 +37,12 @@
  "now": {
   "t1h": 7.7,
   "reh": 58,
-  "wsd": 1.7,
+  "wsd": 1.5,
   "rn1": 0,
   "pty": 0,
-  "time": "19:00",
+  "time": "20:00",
   "date": "20261213",
+  "sky": "흐림",
   "tmn": 1.0,
   "tmx": 8.0
  },
