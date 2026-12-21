@@ -5,7 +5,7 @@
 - 보강이 걸린 날과 안 걸린 날을 비교하려고 기간 전체를 받음
 결과: backfill/out_asos/ 폴더에 원문 그대로 저장
 """
-import os, time, urllib.parse, urllib.request
+import os, time, urllib.error, urllib.parse, urllib.request
 from datetime import datetime, timedelta, timezone
 
 KEY = os.environ.get("KMA_KEY", "").strip()
@@ -21,6 +21,8 @@ RANGES = [
     (datetime(2026, 11, 15), today),
 ]
 STEP = timedelta(days=3)
+START = time.time()
+LIMIT = 40 * 60          # 40분이 지나면 받은 데까지만 저장하고 끝냄 (다시 실행하면 이어서 받음)
 
 
 def get(params, tries=4):
@@ -37,16 +39,32 @@ def get(params, tries=4):
                 except UnicodeDecodeError:
                     pass
             return raw.decode("utf-8", "replace")
+        except urllib.error.HTTPError as e:
+            return "#ERROR HTTP %s %s" % (e.code, e.reason)   # 403 같은 거절은 다시 시도해도 같음
         except Exception as e:
             last = e
-            time.sleep(10 * (i + 1))
+            time.sleep(5 * (i + 1))
     return "#ERROR %s" % last
 
 
 log = []
+stop = False
+
+
+def flush():
+    with open(os.path.join(OUT, "_log.txt"), "w", encoding="utf-8") as f:
+        f.write("\n".join(log))
+
+
 for a, b in RANGES:
+    if stop:
+        break
     t = a
     while t < b:
+        if time.time() - START > LIMIT:
+            log.append("시간 제한으로 중단 — 다시 실행하면 이어서 받음")
+            stop = True
+            break
         t2 = min(t + STEP, b)
         fn = os.path.join(OUT, "asos108_%s.txt" % t.strftime("%Y%m%d"))
         if os.path.exists(fn) and "#ERROR" not in open(fn, encoding="utf-8").read(300):
@@ -57,8 +75,12 @@ for a, b in RANGES:
             f.write(txt)
         ok = "#ERROR" not in txt[:300] and "403" not in txt[:300]
         log.append("%s~%s %s %d자" % (t.strftime("%Y-%m-%d"), t2.strftime("%Y-%m-%d"), "OK" if ok else "실패", len(txt)))
+        flush()
         t = t2
+        if txt.startswith("#ERROR HTTP 4"):
+            log.append("기상청이 거절함(%s) — 활용신청 승인 여부 확인 필요, 중단" % txt[:40])
+            stop = True
+            break
         time.sleep(1)
-with open(os.path.join(OUT, "_log.txt"), "w", encoding="utf-8") as f:
-    f.write("\n".join(log))
+flush()
 print("\n".join(log))
