@@ -157,8 +157,10 @@ def gc_detail():
         sk = [h.get("sky", 1) for h in hs]
         return {1: "sun", 3: "partly", 4: "cloud"}.get(max(set(sk), key=sk.count), "cloud")
     days = []
-    for d in sorted({k[:8] for k in GC_HOUR})[:3]:
+    for d in sorted({k[:8] for k in GC_HOUR})[:5]:      # 중기예보가 시작되는 날 전까지 빈 날이 없게
         hs = [GC_HOUR[k] for k in sorted(GC_HOUR) if k[:8] == d]
+        if len(hs) < 2 and d != now[:8]:                 # 마지막 날 0시 한 칸만 있는 날은 뺌
+            continue
         am = [h for k, h in sorted(GC_HOUR.items()) if k[:8] == d and int(k[8:]) < 12]
         pm = [h for k, h in sorted(GC_HOUR.items()) if k[:8] == d and int(k[8:]) >= 12]
         mm = GC_TMNX.get(d, {})
@@ -258,16 +260,19 @@ def is_snow(pty, tmp):
 def get_ultra():
     """앞으로 6시간 안에 서울에 눈·눈날림 예보가 있는 첫 시각('YYYYMMDDHH'), 없으면 ''."""
     t = datetime.now(KST) - timedelta(minutes=45)      # 매시 30분 발표, 45분쯤 제공
-    first = ""
+    first, got = "", 0
     for nx, ny in GRIDS_ULTRA:
         cell = {}
         for it in call(ULTRA_URL, dict(pageNo=1, numOfRows=100, base_date=t.strftime("%Y%m%d"),
                                        base_time=t.strftime("%H30"), nx=nx, ny=ny), tries=1, timeout=20):
             if it["category"] in ("PTY", "T1H"):
                 cell.setdefault(it["fcstDate"] + it["fcstTime"][:2], {})[it["category"]] = float(it["fcstValue"])
+                got += 1
         for k, c in cell.items():
             if is_snow(int(c.get("PTY", 0)), c.get("T1H")) and (not first or k < first):
                 first = k
+    if not got:
+        raise RuntimeError("초단기예보 자료 없음")      # '눈 없음'과 구분해서 기록
     return first
 
 
