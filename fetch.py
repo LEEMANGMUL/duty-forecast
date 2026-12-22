@@ -51,11 +51,11 @@ def open_retry(req, tries=3, timeout=40):
     raise RuntimeError("%d번 시도했지만 응답 없음 (%s)" % (tries, last))
 
 
-def call(url, params):
+def call(url, params, tries=3, timeout=40):
     q = urllib.parse.urlencode(dict(params, dataType="JSON", **{KEY_NAME: KEY}))
     req = urllib.request.Request(url + "?" + q, headers={"User-Agent": "Mozilla/5.0"})
     try:
-        txt = open_retry(req).decode("utf-8", "replace")
+        txt = open_retry(req, tries, timeout).decode("utf-8", "replace")
     except urllib.error.HTTPError as e:
         body = e.read().decode("utf-8", "replace")[:300].replace("\n", " ")
         raise RuntimeError("HTTP %s (%s) 응답내용: %s" % (e.code, "API허브" if IS_HUB else "공공데이터포털", body))
@@ -243,6 +243,45 @@ def get_mid():
 
 
 NOW_URL = BASE + "/VilageFcstInfoService_2.0/getUltraSrtNcst"
+
+
+# 초단기예보(앞으로 6시간): 단기예보에 안 나오는 '눈날림'까지 표시됨. 서울 다섯 곳만 봄
+ULTRA_URL = BASE + "/VilageFcstInfoService_2.0/getUltraSrtFcst"
+GRIDS_ULTRA = [(59, 124), (58, 126), (60, 127), (61, 126), (61, 129)]
+
+
+def is_snow(pty, tmp):
+    """3 눈, 7 눈날림은 눈. 2 비/눈, 6 빗방울·눈날림은 1도 이하일 때만 눈으로 봄."""
+    return pty in (3, 7) or (pty in (2, 6) and tmp is not None and tmp <= 1)
+
+
+def get_ultra():
+    """앞으로 6시간 안에 서울에 눈·눈날림 예보가 있는 첫 시각('YYYYMMDDHH'), 없으면 ''."""
+    t = datetime.now(KST) - timedelta(minutes=45)      # 매시 30분 발표, 45분쯤 제공
+    first = ""
+    for nx, ny in GRIDS_ULTRA:
+        cell = {}
+        for it in call(ULTRA_URL, dict(pageNo=1, numOfRows=100, base_date=t.strftime("%Y%m%d"),
+                                       base_time=t.strftime("%H30"), nx=nx, ny=ny), tries=1, timeout=20):
+            if it["category"] in ("PTY", "T1H"):
+                cell.setdefault(it["fcstDate"] + it["fcstTime"][:2], {})[it["category"]] = float(it["fcstValue"])
+        for k, c in cell.items():
+            if is_snow(int(c.get("PTY", 0)), c.get("T1H")) and (not first or k < first):
+                first = k
+    return first
+
+
+def recent_snow_warning(hours=36):
+    """최근 36시간 안에 서울 대설특보(예비 포함)가 있었는지 예측 기록에서 확인."""
+    lim = (datetime.now(KST) - timedelta(hours=hours)).strftime("%Y-%m-%d %H:%M")
+    try:
+        for ln in open(HIST, encoding="utf-8").read().splitlines()[1:]:
+            c = ln.split(",")
+            if len(c) > 12 and c[0] >= lim and (c[11] not in ("", "0") or c[12] == "1"):
+                return True
+    except OSError:
+        pass
+    return False
 
 
 def get_now(old):
@@ -463,7 +502,7 @@ def rain_prob(amount, th, pop):
     return pop * 0.1 if amount > 0 else 0
 
 
-def analyse(hours, wr):
+def analyse(hours, wr, snow_soon=False, after_warn=False):
     keys = list(hours.keys())
     now_k = datetime.now(KST).strftime("%Y%m%d%H")
     keys = [k for k in keys if k >= now_k]
@@ -501,12 +540,18 @@ def analyse(hours, wr):
     ev = [e for e in events if e["start"] < 24]
     tot = max([e["total"] for e in ev], default=0.0)
     pop = max([e["pop"] for e in ev], default=max([h["pop"] for h in win], default=0))
-    # 보강: 눈 예보가 조금이라도 있거나, 강수확률 30% 이상 + 기온 2도 미만(서울시 강설 대응 기준)
-    cold = [h for h in win if h["pop"] >= 30 and h.get("tmp", 99) < 2]
-    cold_pop = max([h["pop"] for h in cold], default=0)
+    # 보강: 금천구 보강 발령 10건 × 서울 관측자료, 2026년 12월 예보 기록과 대조해 정함
+    boost = pop if tot > 0 else 0                                   # 쌓이는 눈 예보: 강수확률 그대로
+    flurry = [h["pop"] for h in win if is_snow(h.get("pty", 0), h.get("tmp"))]
+    boost = max(boost, max(flurry, default=0) * 0.6)                # 쌓이지 않는 눈 예보
+    if any(h["pop"] >= 30 and h.get("tmp", 99) < 2 for h in win):
+        boost = max(boost, 10)      # 흐리고 춥기만 함: 이런 날 9일 중 보강은 1일(2026-12-21)
+    if snow_soon:
+        boost = max(boost, 60)      # 6시간 안 눈·눈날림 예보 또는 지금 눈 (눈 관측일 43일 중 27일이 발령 전후)
+    if after_warn:
+        boost = max(boost, 15)      # 대설특보가 끝난 뒤의 후속 보강 (1단계 이상 12차례 중 2차례)
     p = {
-        # 보강(공식): 눈 예보가 있거나, 강수확률 30% 이상 + 기온 2도 미만
-        "boost": max(pop if tot > 0 else 0, cold_pop),
+        "boost": boost,
         # 1단계 1cm, 2단계 5cm, 3단계 10cm (서울시 강설 대응 단계)
         "s1": official_prob(tot, 1, pop), "s2": official_prob(tot, 5, pop), "s3": official_prob(tot, 10, pop),
     }
@@ -684,8 +729,17 @@ def main():
                 pass
     if hours:
         wsw = wr.get("sw") or {"snow": {"level": 0, "pre": False}, "rain": {"level": 0, "pre": False}}
-        sA, rA, slA = analyse(hours, wr)          # 서울 전체 예보·서울 특보
-        sB, rB, slB = analyse(hours_sw, wsw)      # 서울서남권 예보·서남권 특보
+        n = out.get("now") or {}
+        snow_now = not out.get("nowStale") and is_snow(n.get("pty", 0), n.get("t1h"))
+        first = ""
+        try:
+            first = get_ultra()
+        except Exception as e:
+            out["ultraError"] = str(e)[:200]      # 못 받아도 단기예보만으로 계산
+        out["snowSoon"] = {"now": snow_now, "first": first}
+        soon, after = bool(snow_now or first), recent_snow_warning()
+        sA, rA, slA = analyse(hours, wr, soon, after)          # 서울 전체 예보·서울 특보
+        sB, rB, slB = analyse(hours_sw, wsw, soon, after)      # 서울서남권 예보·서남권 특보
         # 주 계산: 눈은 서울 전체(서울시 제설 발령을 따름), 비는 서남권(서남권 호우특보 시각에 발령)
         out["snow"], out["rain"] = sA, rB
         rmap = {x["k"]: x for x in slB}
