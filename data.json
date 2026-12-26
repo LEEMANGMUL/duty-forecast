@@ -14,19 +14,6 @@
   "sample": ""
  },
  "nowError": "3번 시도했지만 응답 없음 (<urlopen error timed out>)",
- "now": {
-  "t1h": -6.9,
-  "reh": 30,
-  "wsd": 1.8,
-  "rn1": 0,
-  "pty": 0,
-  "time": "13:00",
-  "date": "20261226",
-  "sky": "맑음",
-  "tmn": -13.0,
-  "tmx": -7.0
- },
- "nowStale": true,
  "base": "202612261100",
  "snow": {
   "total24": 0.0,
@@ -718,7 +705,7 @@
   ]
  },
  "stale": true,
- "checked": "2026-12-26 18:43",
+ "checked": "2026-12-26 18:58",
  "midError": "3번 시도했지만 응답 없음 (<urlopen error timed out>)",
  "mid": {
   "tmFc": "202612251800",
