@@ -74,6 +74,7 @@ b,strong{font-weight:650}
 .ring .bar{stroke:var(--accent);transition:stroke-dashoffset .9s cubic-bezier(.2,.8,.2,1)}
 .ring .in{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
 .pct{font-size:40cqw;font-weight:760;letter-spacing:-.06em;line-height:.9;color:var(--accentText);display:flex;align-items:flex-start}
+.ord{font-size:25cqw;font-weight:760;letter-spacing:-.06em;line-height:1.05;color:var(--accentText)}
 .pct.w3{font-size:31cqw}
 .pct small{font-size:.32em;font-weight:650;letter-spacing:-.02em;margin:.2em 0 0 .06em}
 .ring .cap{margin-top:3.5cqw;font-size:clamp(12px,4.2cqw,15px);color:var(--ink2);font-weight:500}
@@ -100,7 +101,7 @@ b,strong{font-weight:650}
 .typ.rain{background:#E3F5F3;color:#00796B}
 .typ.both{background:#EEEAFB;color:#5B3FC4}
 .cause{font-size:15px;color:var(--ink2);margin-top:-10px}
-.quip{font-size:16px;line-height:1.5;color:var(--ink2);margin-top:-8px;font-weight:500;word-break:keep-all}
+.quip{text-wrap:balance;font-size:16px;line-height:1.5;color:var(--ink2);margin-top:-8px;font-weight:500;word-break:keep-all}
 .quip.hot{font-size:18px;font-weight:700;color:var(--accentText)}
 .cause b{color:var(--ink);font-weight:600}
 
@@ -333,7 +334,7 @@ pre{white-space:pre-wrap;background:var(--bg);padding:12px;border-radius:10px;fo
       <div class="sec">
         <h3>확률 계산 방법</h3>
         <div class="small">
-          <b>눈은 서울 전체</b>(25개 구 예보·서울 권역 대설특보), <b>비는 서울서남권</b>(7개 구 예보·서남권 호우특보)에서 가장 많이 올 곳의 앞으로 24시간 예보를 씁니다(예보 범위는 큰 쪽). 아래 ‘반대 기준 참고’는 눈은 서남권, 비는 서울 전체로 계산한 값입니다.<br>
+          <b>눈은 서울 전체</b>(25개 구 예보·서울 권역 대설특보), <b>비는 서울서남권</b>(7개 구 예보·서남권 호우특보)에서 가장 많이 올 곳의 예보를 씁니다. 눈은 앞으로 48시간, 비는 24시간을 봅니다(예보 범위는 큰 쪽). 아래 ‘반대 기준 참고’는 눈은 서남권, 비는 서울 전체로 계산한 값입니다.<br>
           예보량이 <b>공식 기준 이상</b>이면 그 단계 확률 = 기상청 강수확률.<br>
           <b>살짝 보수적으로</b>: 기준의 70% 이상이면 강수확률의 절반, 그 아래는 0%.<br>
           예비특보: 보강(예비보강) 95%, 위 단계 +20%p(최대 95%). 특보 발효 중이면 그 단계 100%.<br>
@@ -450,6 +451,29 @@ function renderFort(D){
   box.hidden = lbl.hidden = false;
 }
 
+// ---- 실제 발령 상태: order.txt 예) 제설 1단계 2026-12-27 08:00  /  해제되면 '없음'
+function parseOrder(txt){
+  if (/해제/.test(txt || '')) return null;
+  const m = /(제설|수방)\s*(보강|[123]\s*단계)\D*?(\d{4})\D+(\d{1,2})\D+(\d{1,2})\D+(\d{1,2})\s*[:시]\s*(\d{2})?/.exec(txt || '');
+  if (!m) return null;
+  const st = new Date(+m[3], +m[4]-1, +m[5], +m[6], +(m[7]||0)), age = Date.now() - st.getTime();
+  if (age > 48*3600e3) return null;             // 해제 입력을 잊어도 48시간 뒤에는 저절로 내려감
+  const n = m[2] === '보강' ? 0 : +m[2][0];
+  return {kind:m[1], n, name: n ? n+'단계' : '보강', st, on: age >= 0};
+}
+// 손으로 적은 게 없으면 뉴스에서 읽은 서울시 발령을 씀. order.txt에 '해제 2026-12-28 09:00'이라고 적으면 그 전 발령은 내림
+function newsOrder(D, txt){
+  const o = D && D.order; if (!o) return null;
+  const r = parseOrder(o.kind+' '+o.n+'단계 '+o.start); if (!r) return null;
+  const off = /해제\D*(\d{4})\D+(\d{1,2})\D+(\d{1,2})\D+(\d{1,2})\s*[:시]\s*(\d{2})?/.exec(txt || '');
+  if (off && r.st <= new Date(+off[1], +off[2]-1, +off[3], +off[4], +(off[5]||0))) return null;
+  r.news = true; r.timeKnown = o.timeKnown; r.count = o.count;
+  return r;
+}
+const ORDERQ = {
+  on:   ['확률은 끝났어요. 현실이 시작됐어요.', '각도 잴 필요 없어요. 이미 직각이에요.', '예측은 여기까지. 이제 몸으로 확인하세요.'],
+  wait: ['이미 정해졌어요. 마음만 정하시면 돼요.', '남은 자유 시간, 알차게 쓰세요.']
+};
 // ---- 확률 구간별 행동 안내 (깐죽 버전) · 1단계 이상 확률 기준
 const LADDER = [
   [100, '100%',   '확정',         '특보 발효 중. 문자는 거들 뿐이에요.'],
@@ -485,6 +509,9 @@ const QUIPS = {
            '빗소리 들으며 자려던 계획, 현장 직관으로 바뀌었습니다.',
            '오늘 밤 일정은 비가 먼저 찜했어요. 양보는 없대요.',
            '집에 가는 게 아니라 잠깐 외출하는 거예요.'],
+  far:    ['오늘 밤은 아니에요. 내일이 문제예요.',
+           '아직 도망갈 시간은 있어요. 갈 데가 없을 뿐.',
+           '미리 알려 드렸어요. 나중에 몰랐다고 하기 없기예요.'],
   mid:    ['애매하죠? 원래 애매한 날 꼭 걸려요.',
            '술은 내일로 미루세요. 확률이 당신을 지켜보고 있어요.',
            '반반이에요. 동전 던지기 하실래요? 결과는 기상청이 정해요.'],
@@ -494,11 +521,12 @@ const QUIPS = {
   none:   ['오늘 밤은 이불이 이겼습니다. 축하드려요.',
            '오늘은 기상청도 쉬는 날이래요. 편히 주무세요.']
 };
-function quip(p1, pb, cause, warn){
+function quip(p1, pb, cause, warn, far){
   // 놀리는 기준은 1단계 이상 확률 (보강은 담당부서만 근무하므로 놀리지 않음)
   // '통보예요' 같은 최고 단계 문구는 실제 특보(주의보 이상)가 나와 있을 때만
   let key;
   if (p1 >= 90 && warn) key = 'maxHi';
+  else if (p1 >= 40 && far) key = 'far';          // 발령 예상이 내일 이후면 '오늘 밤' 문구를 쓰지 않음
   else if (p1 >= 70) key = (cause === '비' ? 'rainHi' : 'snowHi');
   else if (p1 >= 40) key = 'mid';
   else if (pb >= 40) key = 'boost';
@@ -506,6 +534,12 @@ function quip(p1, pb, cause, warn){
   else key = 'none';
   const list = QUIPS[key], d = new Date();
   return {text: list[(d.getFullYear()*372 + d.getMonth()*31 + d.getDate()) % list.length], hot: p1 >= 40};
+}
+function isFar(D, cause){
+  const k = cause === '눈' && D.snow && !D.snow.level && D.snow.callTime;
+  if (!k) return false;
+  const today = new Date(Date.now() + 9*3600e3).toISOString().slice(0,10).replace(/-/g,'');
+  return k.slice(0,8) > today;
 }
 function level(p){
   if (p >= 70) return {c:'#FF453A', t:'#D2361F', word:'발령 가능성 높음'};
@@ -559,6 +593,8 @@ async function load(){
   try { D = await (await fetch('data.json?t='+Date.now())).json(); }
   catch(e){ document.querySelector('.m-basis').textContent='자료를 불러오지 못했습니다.'; return; }
   try { M = await (await fetch('manual.json?t='+Date.now())).json(); } catch(e){}
+  let O = null;      // 실제 발령 (order.txt에 손으로 한 줄 입력)
+  try { const r = await fetch('order.txt?t='+Date.now()); if (r.ok) { const tx = await r.text(); O = parseOrder(tx); O = O || newsOrder(D, tx); } else O = newsOrder(D, ''); } catch(e){ O = newsOrder(D, ''); }
   // 알림: 기술 오류 문장 대신 쉬운 안내로
   const hm = t => { const m2 = /(\d{2})-(\d{2}) (\d{2}):(\d{2})/.exec(t||''); return m2 ? (+m2[1])+'월 '+(+m2[2])+'일 '+m2[3]+':'+m2[4] : '–'; };
   const fcFail = (D.errors||[]).some(e => e.indexOf('예보') === 0);
@@ -578,7 +614,7 @@ async function load(){
   // 기준 시각
   let basis = '';
   const m = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):\d{2}/.exec(D.updated || '');
-  if (m) { const st = new Date(+m[1], +m[2]-1, +m[3], +m[4]); basis = '<b>'+fmt(st)+' 기준</b> · '+fmt(new Date(st.getTime()+864e5))+'까지 24시간'; }
+  if (m) { const st = new Date(+m[1], +m[2]-1, +m[3], +m[4]); basis = '<b>'+fmt(st)+' 기준</b> · 앞으로 눈 48시간, 비 24시간 예보'; }
   $('basis').innerHTML = basis || '기준 시각 정보 없음';
 
   const pr = (o,k) => o ? (o.probs[k] ?? 0) : 0;
@@ -612,7 +648,7 @@ async function load(){
       '</div>' + ladder(P, PB) + '</div>' +
       '<div class="side">' +
         '<div class="verdict"><span class="dot"></span>'+L.word+'</div>' +
-        (function(){ const q = quip(P, PB, cause, !!((D.snow && D.snow.level) || (D.rain && D.rain.level))); return '<div class="quip'+(q.hot?' hot':'')+'">'+esc(q.text)+'</div>'; })() +
+        (function(){ const q = quip(P, PB, cause, !!((D.snow && D.snow.level) || (D.rain && D.rain.level)), isFar(D, cause)); return '<div class="quip'+(q.hot?' hot':'')+'">'+esc(q.text)+'</div>'; })() +
         (typ ? '<div class="cause">'+(typ.k==='both' ? '눈 <b>'+s1s+'%</b> · 비 <b>'+s1r+'%</b>' : typ.k==='snow' ? '눈 때문에 <b>제설</b> 비상근무 가능성' : '비 때문에 <b>수방(풍수해)</b> 비상근무 가능성')+'</div>'
           : cause ? '<div class="cause">주 원인 <b>'+cause+'</b></div>' : '') +
         '<div class="when"><div class="when-k">'+CLOCK+'발령되면 언제부터?</div>' +
@@ -629,8 +665,28 @@ async function load(){
           '<div class="meter"><i style="width:'+PB+'%"></i></div></div><div class="v num">'+PB+'<small>%</small></div></div>' +
         '<div class="est">추정값 · 눈은 서울 전체, 비는 서울서남권 기준 · 금천구 발령 기록으로 보정</div>' +
       '</div>';
+    let PR = P;
+    if (O && O.n === 0) {                       // 보강은 큰 숫자는 그대로 두고 보강 칸만 바꿈
+      main.querySelector('.boostrow').innerHTML = '<div><div class="k" style="margin:0">'+O.kind+' 보강근무 <span>담당부서만 근무</span></div></div><div class="v">'+(O.on ? '발령 중' : '발령 예정')+'</div>';
+    } else if (O) {                             // 1단계 이상 발령: 확률 대신 실제 상태를 보여 줌
+      PR = 100;
+      document.documentElement.style.setProperty('--accent', '#FF453A');
+      document.documentElement.style.setProperty('--accentText', '#D2361F');
+      const w = fmt(O.st), up = O.n < 3 ? pr(O.kind === '제설' ? D.snow : D.rain, 's'+(O.n+1)) : null, q = ORDERQ[O.on ? 'on' : 'wait'];
+      main.querySelector('.ring').setAttribute('aria-label', O.kind+' '+O.name+' '+(O.on ? '발령 중' : '발령 예정'));
+      main.querySelector('.in').innerHTML = '<div class="typ '+(O.kind === '제설' ? 'snow' : 'rain')+'">'+(O.kind === '제설' ? SNOWI : RAINI)+'<span>'+O.kind+' 비상</span></div>' +
+        '<div class="ord num">'+O.name+'</div><div class="cap">'+(O.news ? '서울시 ' : '')+(O.on ? '발령 중' : '발령 예정')+'</div>';
+      const lad = main.querySelector('.ladder'); if (lad) lad.remove();
+      main.querySelector('.side').innerHTML =
+        '<div class="verdict"><span class="dot"></span>'+(O.news ? '서울시 ' : '')+O.name+(O.on ? ' 발령 중' : ' 발령 예정')+'</div>' +
+        '<div class="quip hot">'+esc(q[new Date().getDate() % q.length])+'</div>' +
+        '<div class="when"><div class="when-k">'+CLOCK+'언제부터?</div><div class="when-i"><div class="when-v num">'+(O.news && !O.timeKnown ? '시각은 문자로 확인' : w+'부터')+'</div>' +
+        '<div class="when-w">'+(O.news ? '서울시 발표 기사 '+O.count+'건 기준<span class="badge">뉴스</span>' : '재난안전대책본부 문자 기준<span class="badge fix">확정</span>')+'</div></div></div>' +
+        (up === null ? '' : '<div class="boostrow"><div><div class="k">'+(O.n+1)+'단계로 올라갈 가능성</div><div class="meter"><i style="width:'+up+'%"></i></div></div><div class="v num">'+up+'<small>%</small></div></div>') +
+        '<div class="est">'+(O.news ? '금천구는 대체로 서울시와 같이 걸려요. 금천구 발령·해제는 문자로 확인하세요.' : '문자를 보고 입력한 상태예요. 변경·해제는 문자가 더 빨라요.')+'</div>';
+    }
     requestAnimationFrame(() => requestAnimationFrame(() => {
-      const bar = $('ringBar'); if (bar) bar.style.strokeDashoffset = (C * (1 - P/100)).toFixed(1);
+      const bar = $('ringBar'); if (bar) bar.style.strokeDashoffset = (C * (1 - PR/100)).toFixed(1);
     }));
   }
 

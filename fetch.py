@@ -276,6 +276,91 @@ def get_ultra():
     return first
 
 
+# ---- 서울시 비상근무 단계: 뉴스 목록(RSS)의 제목·요약에서 뽑음. 못 읽어도 다른 계산에는 영향 없음
+NEWS_KINDS = {"제설": ("서울시 제설 비상근무 단계", r"제설|강설|적설"),
+              "수방": ("서울시 풍수해 비상근무 단계", r"풍수해|호우|수방|집중호우")}
+NEWS_URLS = {"google": "https://news.google.com/rss/search?q=%s%%20when%%3A2d&hl=ko&gl=KR&ceid=KR:ko",
+             "bing": "https://www.bing.com/news/search?q=%s&format=rss&setlang=ko&cc=KR"}
+STAGE_RE = re.compile(r"([123])\s*단계(?:를|로|\s|비상근무|근무|체제|체계|'|\"|’|”)*(발령|돌입|가동|격상|상향)(?!\s*(?:을|를)?\s*(?:검토|하는 방안|여부|가능))")
+TIME_RE = re.compile(r"(?:(\d{1,2})일(?:\([^)]*\))?\s*)?(오전|오후|새벽|밤|저녁|낮)\s*(\d{1,2})시\s*(?:(\d{1,2})분)?\s*부터")
+
+
+def parse_news(text, pub, words):
+    """기사 제목+요약 한 건 → (단계, 시작시각 또는 None). 서울시 발령 기사가 아니면 None."""
+    text = re.sub(r"<[^>]+>|&nbsp;|\*", " ", text)
+    if "서울" not in text or not re.search(words, text):
+        return None
+    m = STAGE_RE.search(text)
+    if not m:
+        return None
+    st = None
+    t = TIME_RE.search(text)
+    if t:
+        h = int(t.group(3)) % 24
+        if t.group(2) in ("오후", "저녁", "밤", "낮") and 1 <= h < 12 and not (t.group(2) == "밤" and h < 5):
+            h += 12
+        st = pub.replace(hour=h, minute=int(t.group(4) or 0), second=0, microsecond=0)
+        if t.group(1):
+            for k in (0, 1, -1, 2, -2):          # 기사 날짜에서 가까운 'N일'
+                if (st + timedelta(days=k)).day == int(t.group(1)):
+                    st += timedelta(days=k)
+                    break
+            else:
+                st = None
+    return int(m.group(1)), st
+
+
+def pick_order(items, kind, now):
+    """기사 여러 건 → 발령 상태. 36시간 안 기사 2건 이상이 같은 단계를 말할 때만 믿음."""
+    got = []
+    for text, pub in items:
+        if not timedelta(0) <= now - pub <= timedelta(hours=36):
+            continue
+        r = parse_news(text, pub, NEWS_KINDS[kind][1])
+        if r:
+            got.append((r[0], r[1], pub))
+    ok = [n for n in (3, 2, 1) if sum(1 for g in got if g[0] == n) >= 2]
+    if not ok:
+        return None
+    # 단계가 바뀌면 가장 최근 기사 쪽을 따름
+    n = max(ok, key=lambda k: max(g[2] for g in got if g[0] == k))
+    G = [g for g in got if g[0] == n]
+    ts = [g[1] for g in G if g[1]]
+    start = max(set(ts), key=ts.count) if ts else min(g[2] for g in G)
+    if now - start > timedelta(hours=48):
+        return None
+    return {"kind": kind, "n": n, "start": start.strftime("%Y-%m-%d %H:%M"), "timeKnown": bool(ts), "count": len(G)}
+
+
+def get_order():
+    import email.utils
+    import html
+    import xml.etree.ElementTree as ET
+    now = datetime.now(KST)
+    kind = "제설" if now.month in (11, 12, 1, 2, 3) else "수방"
+    items, seen, log = [], set(), {}
+    for name, u in NEWS_URLS.items():
+        try:
+            req = urllib.request.Request(u % urllib.parse.quote(NEWS_KINDS[kind][0]), headers={"User-Agent": "Mozilla/5.0"})
+            root = ET.fromstring(open_retry(req, 1, 15))
+            c = 0
+            for it in root.iter("item"):
+                title = html.unescape(it.findtext("title") or "")
+                key = re.sub(r"\W", "", title.rsplit(" - ", 1)[0])
+                p = email.utils.parsedate_to_datetime(it.findtext("pubDate"))
+                p = (p if p.tzinfo else p.replace(tzinfo=timezone.utc)).astimezone(KST)
+                c += 1
+                if key not in seen:
+                    seen.add(key)
+                    items.append((title + " " + html.unescape(it.findtext("description") or ""), p))
+            log[name] = c
+        except Exception as e:
+            log[name] = str(e)[:120]
+    if not any(isinstance(v, int) for v in log.values()):
+        raise RuntimeError("뉴스 받기 실패: %s" % log)
+    return pick_order(items, kind, now), log
+
+
 def recent_snow_warning(hours=36):
     """최근 36시간 안에 서울 대설특보(예비 포함)가 있었는지 예측 기록에서 확인."""
     lim = (datetime.now(KST) - timedelta(hours=hours)).strftime("%Y-%m-%d %H:%M")
@@ -540,14 +625,15 @@ def analyse(hours, wr, snow_soon=False, after_warn=False):
         h["r3"], h["r12"] = round(s3, 1), round(s12, 1)
         h["rainStage"] = 2 if (s3 >= 90 or s12 >= 180) else 1 if (s3 >= 60 or s12 >= 110) else 0
 
-    win = H[:24]  # 앞으로 24시간
+    win = H[:24]                 # 앞으로 24시간 (비, 추위 조건)
+    win48 = H[:48]               # 눈은 48시간: 2026-12-27 1단계 문자가 17시간 전에 와서 24시간으로는 늦었음
     # ---- 눈 확률
-    ev = [e for e in events if e["start"] < 24]
+    ev = [e for e in events if e["start"] < 48]
     tot = max([e["total"] for e in ev], default=0.0)
     pop = max([e["pop"] for e in ev], default=max([h["pop"] for h in win], default=0))
     # 보강: 금천구 보강 발령 10건 × 서울 관측자료, 2026년 12월 예보 기록과 대조해 정함
     boost = pop if tot > 0 else 0                                   # 쌓이는 눈 예보: 강수확률 그대로
-    flurry = [h["pop"] for h in win if is_snow(h.get("pty", 0), h.get("tmp"))]
+    flurry = [h["pop"] for h in win48 if is_snow(h.get("pty", 0), h.get("tmp"))]
     boost = max(boost, max(flurry, default=0) * 0.6)                # 쌓이지 않는 눈 예보
     if any(h["pop"] >= 30 and h.get("tmp", 99) < 2 for h in win):
         boost = max(boost, 10)      # 흐리고 춥기만 함: 이런 날 9일 중 보강은 1일(2026-12-21)
@@ -769,6 +855,14 @@ def main():
         out["stale"] = True
         out["checked"] = out["updated"]                  # 마지막으로 시도한 시각
         out["updated"] = old.get("updated", out["updated"])  # 화면의 '기준 시각'은 실제 자료 시각 유지
+    # 실제 발령 상태 (뉴스)
+    try:
+        out["order"], out["newsLog"] = get_order()
+    except Exception as e:
+        out["newsError"] = str(e)[:300]
+        o = old.get("order")
+        if o and datetime.now(KST) - datetime.strptime(o["start"], "%Y-%m-%d %H:%M").replace(tzinfo=KST) <= timedelta(hours=48):
+            out["order"] = o
     # 중기예보 (비상근무 점쳐보기용, 실패해도 다른 화면에는 영향 없음)
     try:
         out["mid"] = get_mid()
