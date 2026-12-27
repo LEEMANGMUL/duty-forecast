@@ -572,6 +572,14 @@ def official_prob(amount, th, pop):
     return 0
 
 
+def snow_stage1(total, pop):
+    """눈 1단계 확률. 기상청 강수확률(눈이 올 확률)이 아니라 '그만큼 예보됐을 때 발령된 비율'을 씀.
+    서울 관측 2024.11~2026.3: 1cm 이상 쌓인 눈 15차례 중 12차례가 1단계 이상(80%), 3cm 이상은 8차례 중 7차례.
+    발령은 눈이 온 뒤가 아니라 예보를 보고 나므로 강수확률을 그대로 쓰면 낮게 나옴(예보값이 보통 60%에서 멈춤)."""
+    base = 90 if total >= 3 else 80 if total >= 1 else 50 if total >= 0.7 else 0
+    return base if pop >= 60 else base * pop / 60
+
+
 def snow_prob(amount, th, pop):
     """눈은 발령이 잦아서 보수적으로(발령 쪽으로) 계산."""
     if amount >= th:
@@ -644,7 +652,7 @@ def analyse(hours, wr, snow_soon=False, after_warn=False):
     p = {
         "boost": boost,
         # 1단계 1cm, 2단계 5cm, 3단계 10cm (서울시 강설 대응 단계)
-        "s1": official_prob(tot, 1, pop), "s2": official_prob(tot, 5, pop), "s3": official_prob(tot, 10, pop),
+        "s1": snow_stage1(tot, pop), "s2": official_prob(tot, 5, pop), "s3": official_prob(tot, 10, pop),
     }
     lv, pre = wr["snow"]["level"], wr["snow"]["pre"]
     # 금천구 제설 발령 기록(2024~2026, 22건) × 서울 대설특보 이력 대조 결과로 보정
