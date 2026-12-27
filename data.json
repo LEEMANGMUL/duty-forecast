@@ -762,16 +762,16 @@
   ]
  },
  "stale": true,
- "checked": "2026-12-28 04:46",
+ "checked": "2026-12-28 05:01",
  "order": {
   "kind": "제설",
   "n": 1,
   "start": "2026-12-27 08:00",
   "timeKnown": true,
-  "count": 12
+  "count": 13
  },
  "newsLog": {
-  "google": 37,
+  "google": 36,
   "bing": 11
  },
  "midError": "3번 시도했지만 응답 없음 (<urlopen error timed out>)",
