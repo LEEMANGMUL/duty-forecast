@@ -783,7 +783,7 @@
   ]
  },
  "stale": true,
- "checked": "2026-12-28 02:31",
+ "checked": "2026-12-28 02:46",
  "order": {
   "kind": "제설",
   "n": 1,
@@ -792,7 +792,7 @@
   "count": 13
  },
  "newsLog": {
-  "google": 36,
+  "google": 35,
   "bing": 11
  },
  "midError": "3번 시도했지만 응답 없음 (<urlopen error timed out>)",
