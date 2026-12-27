@@ -14,19 +14,6 @@
   "sample": ""
  },
  "nowError": "3번 시도했지만 응답 없음 (<urlopen error timed out>)",
- "now": {
-  "t1h": 1.1,
-  "reh": 65,
-  "wsd": 1.6,
-  "rn1": 0,
-  "pty": 0,
-  "time": "00:00",
-  "date": "20261228",
-  "sky": "흐림",
-  "tmn": -4.0,
-  "tmx": 1.0
- },
- "nowStale": true,
  "base": "202612272300",
  "snow": {
   "total24": 3.1,
@@ -762,7 +749,7 @@
   ]
  },
  "stale": true,
- "checked": "2026-12-28 05:46",
+ "checked": "2026-12-28 06:01",
  "order": {
   "kind": "제설",
   "n": 1,
@@ -771,7 +758,7 @@
   "count": 12
  },
  "newsLog": {
-  "google": 37,
+  "google": 36,
   "bing": 11
  },
  "midError": "3번 시도했지만 응답 없음 (<urlopen error timed out>)",
