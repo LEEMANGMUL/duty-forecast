@@ -796,17 +796,17 @@
   ]
  },
  "stale": true,
- "checked": "2026-12-28 22:02",
+ "checked": "2026-12-28 22:17",
  "order": {
   "kind": "제설",
   "n": 1,
   "start": "2026-12-27 08:00",
   "timeKnown": true,
-  "count": 10
+  "count": 9
  },
  "newsLog": {
   "google": "1번 시도했지만 응답 없음 (HTTP Error 503: Service Unavailable)",
-  "bing": 12
+  "bing": 11
  },
  "midError": "3번 시도했지만 응답 없음 (<urlopen error timed out>)",
  "mid": {
