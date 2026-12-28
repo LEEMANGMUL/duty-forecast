@@ -775,13 +775,13 @@
   ]
  },
  "stale": true,
- "checked": "2026-12-29 00:02",
+ "checked": "2026-12-29 00:17",
  "order": {
   "kind": "제설",
   "n": 1,
   "start": "2026-12-27 08:00",
   "timeKnown": true,
-  "count": 2
+  "count": 3
  },
  "newsLog": {
   "google": "1번 시도했지만 응답 없음 (HTTP Error 503: Service Unavailable)",
