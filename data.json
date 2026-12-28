@@ -14,18 +14,6 @@
   "sample": ""
  },
  "nowError": "3번 시도했지만 응답 없음 (<urlopen error timed out>)",
- "now": {
-  "t1h": 1.1,
-  "reh": 49,
-  "wsd": 2.1,
-  "rn1": 0,
-  "pty": 0,
-  "time": "20:00",
-  "date": "20261228",
-  "sky": "흐림",
-  "tmx": 2.0
- },
- "nowStale": true,
  "base": "202612282000",
  "snow": {
   "total24": 0.0,
@@ -775,7 +763,7 @@
   ]
  },
  "stale": true,
- "checked": "2026-12-29 01:47",
+ "checked": "2026-12-29 02:02",
  "order": {
   "kind": "제설",
   "n": 1,
