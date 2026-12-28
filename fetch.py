@@ -580,6 +580,13 @@ def snow_stage1(total, pop):
     return base if pop >= 60 else base * pop / 60
 
 
+def snow_stage2(total, pop):
+    """눈 2단계 확률. 서울에 5cm 이상 온 눈 6차례 중 3차례가 2단계(50%). 표본이 적어 참고용.
+    기준의 70%(3.5cm) 이상이면 20%."""
+    base = 50 if total >= 5 else 20 if total >= 5 * MARGIN else 0
+    return base if pop >= 60 else base * pop / 60
+
+
 def snow_prob(amount, th, pop):
     """눈은 발령이 잦아서 보수적으로(발령 쪽으로) 계산."""
     if amount >= th:
@@ -652,23 +659,22 @@ def analyse(hours, wr, snow_soon=False, after_warn=False):
     p = {
         "boost": boost,
         # 1단계 1cm, 2단계 5cm, 3단계 10cm (서울시 강설 대응 단계)
-        "s1": snow_stage1(tot, pop), "s2": official_prob(tot, 5, pop), "s3": official_prob(tot, 10, pop),
+        "s1": snow_stage1(tot, pop), "s2": snow_stage2(tot, pop), "s3": official_prob(tot, 10, pop),
     }
     lv, pre = wr["snow"]["level"], wr["snow"]["pre"]
     # 금천구 제설 발령 기록(2024~2026, 22건) × 서울 대설특보 이력 대조 결과로 보정
     #  - 예비특보만 나온 4건: 모두 1단계 이상(1건은 2단계)
-    #  - 대설주의보 5건 중 2단계는 1건뿐, 나머지는 1단계
+    #  - 대설주의보 6건 중 2단계는 2건(2026-12-27 포함), 나머지는 1단계
     #  - 대설경보 1건(117년 만의 폭설)도 2단계, 3단계는 기록 없음
-    if lv < 3:
-        p["s2"] = p["s2"] * 0.6               # 5cm 이상 예보·예비특보·주의보에도 1단계에 그친 경우가 많음
     p["s3"] = min(p["s3"], 20)
     if pre:                                   # 대설 예비특보
         p["boost"] = max(p["boost"], 95)
         p["s1"] = max(p["s1"], 90)
         p["s2"] = min(60, p["s2"] + 20)       # 예비특보 4건 중 2단계 1건
-    if lv >= 2:                               # 대설주의보: 5건 중 2단계 1건, 나머지 1단계
+    if lv >= 2:                               # 대설주의보: 6건 중 2단계 2건, 나머지 1단계
         p["boost"] = p["s1"] = 100
-        p["s2"] = min(max(p["s2"], 40), 60)
+        p["s2"] = 60 if tot >= 5 else 40      # 주의보에 5cm 이상 예보까지 겹치면 더 높게
+        p["s3"] = max(p["s3"], 5)             # 3단계 기록은 없지만 특보 중에 0%로 보이지 않게(추정값)
     if lv >= 3:                               # 대설경보: 2단계 (3단계는 드묾)
         p["s2"] = 100
         p["s3"] = max(p["s3"], 20)
