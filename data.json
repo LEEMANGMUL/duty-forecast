@@ -775,14 +775,8 @@
   ]
  },
  "stale": true,
- "checked": "2026-12-29 01:17",
- "order": {
-  "kind": "제설",
-  "n": 1,
-  "start": "2026-12-27 08:00",
-  "timeKnown": true,
-  "count": 2
- },
+ "checked": "2026-12-29 01:32",
+ "order": null,
  "newsLog": {
   "google": "1번 시도했지만 응답 없음 (HTTP Error 503: Service Unavailable)",
   "bing": 11
