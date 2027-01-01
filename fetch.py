@@ -689,6 +689,9 @@ def analyse(hours, wr, snow_soon=False, after_warn=False):
         t = st - timedelta(hours=3)
         if st.hour <= 9:                      # 새벽·아침 눈 → 전날 밤 10시 발령이 많았음(기록 6건)
             t = min(t, (st - timedelta(days=1)).replace(hour=22))
+        elif st.hour <= 18:                   # 낮·초저녁 눈 → 아침 9시쯤으로 당김
+            # 낮 눈 1단계 이상 첫 발령 5건: 8시, 9시, 9시, 12시, 14시 (눈 시작 4~8시간 전)
+            t = min(t, st.replace(hour=9))
         snow["start"], snow["callTime"] = first, t.strftime("%Y%m%d%H")
         snow["startStage"] = firsth["snowStage"]
 
@@ -758,6 +761,33 @@ HIST = os.path.join(HERE, "history.csv")
 HIST_HEAD = ("기록시각,자료시각,금천구_보강이상,금천구_1단계이상,금천구_2단계이상,"
              "눈_보강이상,눈_1단계,눈_2단계,비_보강이상,비_1단계,비_2단계,"
              "대설특보,대설예비,호우특보,호우예비,눈시작예상,비시작예상,오류\n")
+
+
+def order_ended(o, now=None):
+    """뉴스는 해제를 잘 알려 주지 않으므로, 발령 뒤 1단계 확률이 50% 이상이었다가
+    0%로 2시간 넘게 이어진 적이 있으면 끝난 것으로 봄. (추정: 해제 확정은 문자)
+    처음부터 0%였던 경우(예측이 놓친 발령)는 내리지 않음."""
+    import csv
+    now = now or datetime.now(KST)
+    try:
+        start = datetime.strptime(o["start"], "%Y-%m-%d %H:%M")
+        peak, zero = False, None
+        with open(HIST, encoding="utf-8-sig") as f:
+            for x in csv.DictReader(f):
+                t = datetime.strptime(x["기록시각"], "%Y-%m-%d %H:%M")
+                if t < start or t > now.replace(tzinfo=None) or x["오류"] == "Y":
+                    continue
+                v = float(x["금천구_1단계이상"] or 0)
+                peak = peak or v >= 50
+                if v > 0:
+                    zero = None
+                elif peak:
+                    zero = zero or t
+                    if t - zero >= timedelta(hours=2):
+                        return True
+    except Exception as e:
+        print("발령 종료 판단 실패:", e)
+    return False
 
 
 def append_history(out):
@@ -877,6 +907,8 @@ def main():
         o = old.get("order")
         if o and datetime.now(KST) - datetime.strptime(o["start"], "%Y-%m-%d %H:%M").replace(tzinfo=KST) <= timedelta(hours=48):
             out["order"] = o
+    if out.get("order") and order_ended(out["order"]):
+        out["order"] = None
     # 중기예보 (비상근무 점쳐보기용, 실패해도 다른 화면에는 영향 없음)
     try:
         out["mid"] = get_mid()

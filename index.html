@@ -552,7 +552,7 @@ function level(p){
 function whenInfo(D){
   const c = [];
   if (D.snow && D.snow.level) c.push({t:'지금', why:(D.snow.level>=3?'대설경보':'대설주의보')+' 발효 중 (눈 '+stName(D.snow.level-1)+' 이상)', g:'확정', k:'0'});
-  else if (D.snow && D.snow.callTime) c.push({t:ktxt(D.snow.callTime)+' 전후', why:'눈 시작 '+ktxt(D.snow.start)+' 예상 · 3시간 전 발령 관행 적용 · 눈 '+stName(D.snow.startStage), g:'추정', k:D.snow.callTime});
+  else if (D.snow && D.snow.callTime) c.push({t:ktxt(D.snow.callTime)+' 전후', why:'눈 시작 '+ktxt(D.snow.start)+' 예상 · 과거 발령 시각 기준 · 눈 '+stName(D.snow.startStage), g:'추정', k:D.snow.callTime});
   if (D.rain && D.rain.level) c.push({t:'지금', why:'호우특보 발효 중 (비 '+stName(D.rain.level)+' 이상)', g:'확정', k:'0'});
   else if (D.rain && D.rain.start) c.push({t:ktxt(D.rain.start)+' 전후', why:'비가 호우주의보 기준에 닿는 시각 · 비 '+stName(D.rain.startStage), g:'추정', k:D.rain.start});
   c.sort((a,b)=>a.k.localeCompare(b.k));
